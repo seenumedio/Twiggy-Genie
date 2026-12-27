@@ -10,6 +10,7 @@ from hashlib import sha256
 
 import httpx
 
+from . import language
 from . import models as m
 
 URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
@@ -110,6 +111,27 @@ def api_key():
     return os.getenv("LLM_API_KEY", "").strip() or os.getenv("GEMINI_API_KEY", "").strip()
 
 
+def discovery_tools(text):
+    # Only indirect cravings need the extra tokens. Keep the menu vocabulary
+    # independent of the guest's profile so cached plans remain reusable.
+    parsed = language.parse(text.lower())
+    if parsed.keys() - {"max_total", "max_eta_minutes", "diet", "exclude_allergens"}:
+        return TOOLS
+    dish = {
+        "type": "string",
+        "enum": language.DISH_NAMES,
+        "description": (
+            "For a descriptive craving, choose the closest dish by meaning. "
+            "If you select a dish, omit cuisine. Never substitute a different named dish."
+        ),
+    }
+    search = {
+        **TOOLS[0],
+        "parameters": {"type": "object", "properties": {**FIELDS, "dish_query": dish}},
+    }
+    return [search, TOOLS[1]]
+
+
 async def request(key, model, text):
     async with httpx.AsyncClient(timeout=7, trust_env=False) as client:
         response = await client.post(
@@ -120,7 +142,7 @@ async def request(key, model, text):
                 "store": False,
                 "system_instruction": PROMPT,
                 "input": text,
-                "tools": TOOLS,
+                "tools": discovery_tools(text),
                 "generation_config": {
                     "tool_choice": "any",
                     "max_output_tokens": 128,

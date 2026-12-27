@@ -24,11 +24,15 @@ WORDS = {
 }
 # Learn the keyword vocabulary from menu titles. Require out-of-catalogue
 # dishes such as pizza to match as well, so "spicy pizza" never means any spicy food.
-FOOD = {
-    word
-    for dish in json.loads((Path(__file__).resolve().parents[1] / "data/dishes.json").read_text())
-    for word in re.findall("[a-z]+", dish["name"].split(" (")[0].lower())
-} - {"veg"}
+DISH_NAMES = sorted(
+    {
+        dish["name"].split(" (")[0]
+        for dish in json.loads(
+            (Path(__file__).resolve().parents[1] / "data/dishes.json").read_text()
+        )
+    }
+)
+FOOD = {word for name in DISH_NAMES for word in re.findall("[a-z]+", name.lower())} - {"veg"}
 FOOD.update(
     [
         "pizza",

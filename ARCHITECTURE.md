@@ -52,7 +52,7 @@ stateDiagram-v2
 
 ## Agent decisions
 
-Gemini is the tool selector for new food searches when a server key is configured. The planner sends one short message to the Gemini Interactions API with `store=false` and two reduced schemas. Account records, cart contents, bearer credentials, history and catalogue descriptions are excluded. A heuristic skips obvious sensitive text. It cannot identify all personal details, so use fictional requests.
+Gemini is the tool selector for new food searches when a server key is configured. The planner sends one short message to the Gemini Interactions API with `store=false` and two reduced schemas. For indirect cravings, the dish field offers distinct base names from the supplied menu. Direct searches skip that list to conserve tokens. Account records, cart contents, bearer credentials, history and restaurant descriptions are excluded. A heuristic skips obvious sensitive text. It cannot identify all personal details, so use fictional requests.
 
 The server accepts a single `search_restaurants` or `get_menu` call, validates it with the MCP input models, and requires a restaurant ID in the user’s message before opening its menu. Explicit filters win. If the model interprets an unfamiliar craving, the user must select a suggested item before any write. For recognized direct orders, the workflow uses the locally parsed constraints for cart edits. It reads a matching menu, edits with the expected cart version and previews the result. Prices, availability and totals come from commerce. No generated prose or model call can authorize checkout.
 

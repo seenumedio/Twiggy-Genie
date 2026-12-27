@@ -401,7 +401,7 @@ class Contract(unittest.TestCase):
             call = {
                 "type": "function_call",
                 "name": "search_restaurants",
-                "arguments": {"dish_query": "dosa", "sort_by": "price"},
+                "arguments": {"dish_query": "Masala Dosa", "sort_by": "price"},
             }
             return httpx.Response(200, json={"steps": [call], "usage": {"total_input_tokens": 99}})
 
@@ -436,6 +436,12 @@ class Contract(unittest.TestCase):
         self.assertEqual(req.headers["x-goog-api-key"], "test-only")
         self.assertNotIn("authorization", req.headers)
         self.assertEqual(body["input"], prompt)
+        labels = body["tools"][0]["parameters"]["properties"]["dish_query"]["enum"]
+        self.assertIn("Masala Dosa", labels)
+        self.assertEqual(len(labels), len(set(labels)))
+        for direct in ["show R085", "order a dosa", "order spicy food under 300"]:
+            direct_fields = planner.discovery_tools(direct)[0]["parameters"]["properties"]
+            self.assertNotIn("enum", direct_fields["dish_query"])
         self.assertFalse(body["store"])
         self.assertNotIn("Bengaluru", req.content.decode())
         self.assertEqual({x["name"] for x in body["tools"]}, {"search_restaurants", "get_menu"})
