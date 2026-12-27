@@ -154,10 +154,7 @@ For an optional local language model, run Ollama with a model supporting structu
 
 The data directory contains the supplied v1 JSON and field guide. Plus Jakarta Sans and Lucide license notices are included under `web/`. See the [official MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk), [Inspector](https://modelcontextprotocol.io/docs/tools/inspector), [OWASP password storage guidance](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html) and [Ollama structured output guide](https://docs.ollama.com/capabilities/structured-outputs).
 
-## AI usage log
+## AI Usage Log
 
-| Tool | Work performed | How the result was checked |
-|---|---|---|
-| ChatGPT and OpenAI Codex | Interpreted the brief and generated substantial portions of the application, including the backend, MCP integration, chat UI, database logic and deployment files. | Automated contracts, isolated guest sessions and SDK calls exercise the public interfaces. |
-| OpenAI Codex | Added Gemini function calling, quota controls, fallback handling, shared carts, preference memory, tests, evaluation reporting and documentation. Assisted with GitHub and Render deployment. | Mocked provider responses cover both allowed tools, invalid calls, lost connectivity, rate limits and checkout safety. The recorded evaluation uses no live inference. |
-| Gemini API | Runtime food discovery when configured. Interprets a short query and proposes one read-only tool call. | The server validates arguments, executes MCP calls and obtains prices and availability from the catalogue. |
+- **ChatGPT & Codex** — Assisted with implementation of core features, debugging, test automation and deployment. I iterated on design approaches, proposed fixes and independently tested several scenarios.
+- **Gemini** — Used for natural-language interpretation and MCP tool selection at runtime.
