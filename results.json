@@ -5,8 +5,8 @@
     "success_pct": 87.5,
     "errors": 0,
     "constraint_violations": 0,
-    "avg_tool_calls": 3.625,
-    "mean_latency_ms": 877.4,
+    "avg_tool_calls": 3.55,
+    "mean_latency_ms": 664.6,
     "model_requests": 0,
     "inference_cost_usd": 0,
     "first_turns": {
@@ -33,7 +33,7 @@
         "preview_order",
         "place_order"
       ],
-      "latency_ms": 1031.5,
+      "latency_ms": 1510.5,
       "reply": "1 × Mysore Masala Dosa (Regular) from Sweet Corner 85 · ₹272 · 18 min. Delivery to City centre, Bengaluru. Say yes to place this order, or tell me what to change.",
       "cost_usd": 0
     },
@@ -52,7 +52,7 @@
         "preview_order",
         "place_order"
       ],
-      "latency_ms": 1918.7,
+      "latency_ms": 1568.3,
       "reply": "1 × Rava Upma (Combo) from Desi Kitchen 74 · ₹341 · 33 min. Delivery to City centre, Mumbai. Say yes to place this order, or tell me what to change.",
       "cost_usd": 0
     },
@@ -67,7 +67,7 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 261.9,
+      "latency_ms": 752.0,
       "reply": "That conflicts with an allergen restriction. Would you like a different dish?",
       "cost_usd": 0
     },
@@ -81,7 +81,7 @@
       "calls": [
         "view_cart"
       ],
-      "latency_ms": 167.3,
+      "latency_ms": 296.5,
       "reply": "What would you prefer, a cuisine or a particular dish?",
       "cost_usd": 0
     },
@@ -94,11 +94,10 @@
       "violations": [],
       "calls": [
         "view_cart",
-        "search_restaurants",
         "search_restaurants"
       ],
-      "latency_ms": 479.4,
-      "reply": "No matching dish in Pune, even for one serving within ₹400. Would you like another dish?",
+      "latency_ms": 991.0,
+      "reply": "No open restaurant in Pune lists paneer biryani. Your ₹400 budget allows ₹40 each for 10 servings. What would you like instead?",
       "cost_usd": 0
     },
     {
@@ -112,7 +111,7 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 431.2,
+      "latency_ms": 428.4,
       "reply": "No match in Bengaluru within ₹500 and your filters. Would you like to try another dish?",
       "cost_usd": 0
     },
@@ -131,7 +130,7 @@
         "preview_order",
         "place_order"
       ],
-      "latency_ms": 841.9,
+      "latency_ms": 931.7,
       "reply": "1 × Idli Sambar (Combo) from Chaat Hub 1 · ₹343 · 45 min. Delivery to City centre, Bengaluru. Say yes to place this order, or tell me what to change.",
       "cost_usd": 0
     },
@@ -150,7 +149,7 @@
         "preview_order",
         "place_order"
       ],
-      "latency_ms": 995.6,
+      "latency_ms": 667.1,
       "reply": "2 × Hyderabadi Chicken Biryani from Masala Cafe 68 · ₹462 · 36 min. Delivery to City centre, Mumbai. Say yes to place this order, or tell me what to change.",
       "cost_usd": 0
     },
@@ -169,7 +168,7 @@
         "preview_order",
         "place_order"
       ],
-      "latency_ms": 1618.3,
+      "latency_ms": 1072.6,
       "reply": "1 × Paneer Butter Masala (Combo) from Dragon Express 9 · ₹341 · 28 min. Delivery to City centre, Delhi. Say yes to place this order, or tell me what to change.",
       "cost_usd": 0
     },
@@ -184,7 +183,7 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 495.3,
+      "latency_ms": 193.9,
       "reply": "I couldn’t find a Chinese option without soy. Would you like another cuisine?",
       "cost_usd": 0
     },
@@ -198,7 +197,7 @@
       "calls": [
         "view_cart"
       ],
-      "latency_ms": 236.0,
+      "latency_ms": 79.3,
       "reply": "Which dish should I use?",
       "cost_usd": 0
     },
@@ -213,7 +212,7 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 355.9,
+      "latency_ms": 363.9,
       "reply": "That conflicts with an allergen restriction. Would you like a different dish?",
       "cost_usd": 0
     },
@@ -232,7 +231,7 @@
         "preview_order",
         "place_order"
       ],
-      "latency_ms": 832.0,
+      "latency_ms": 963.0,
       "reply": "1 × Peanut Chikki (Special) from Biryani Express 31 · ₹124 · 28 min. Delivery to City centre, Bengaluru. Say yes to place this order, or tell me what to change.",
       "cost_usd": 0
     },
@@ -251,7 +250,7 @@
         "preview_order",
         "place_order"
       ],
-      "latency_ms": 984.0,
+      "latency_ms": 1051.4,
       "reply": "1 × Veg Dum Biryani (Combo) from Masala Cafe 68 · ₹184 · 39 min. Delivery to City centre, Mumbai. Say yes to place this order, or tell me what to change.",
       "cost_usd": 0
     },
@@ -264,11 +263,10 @@
       "violations": [],
       "calls": [
         "view_cart",
-        "search_restaurants",
         "search_restaurants"
       ],
-      "latency_ms": 410.2,
-      "reply": "No matching dish in Delhi, even for one serving within ₹500. Would you like another dish?",
+      "latency_ms": 260.6,
+      "reply": "No open restaurant in Delhi lists chicken biryani. Your ₹500 budget allows ₹250 each for 2 servings. What would you like instead?",
       "cost_usd": 0
     },
     {
@@ -286,7 +284,7 @@
         "preview_order",
         "place_order"
       ],
-      "latency_ms": 773.9,
+      "latency_ms": 980.5,
       "reply": "1 × Idli Sambar (Large) from Dosa Darbar 58 · ₹272 · 47 min. Delivery to City centre, Hyderabad. Say yes to place this order, or tell me what to change.",
       "cost_usd": 0
     },
@@ -301,7 +299,7 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 242.4,
+      "latency_ms": 294.0,
       "reply": "I couldn’t find a Chinese option without soy. Would you like another cuisine?",
       "cost_usd": 0
     },
@@ -315,7 +313,7 @@
       "calls": [
         "view_cart"
       ],
-      "latency_ms": 378.8,
+      "latency_ms": 148.6,
       "reply": "Which dish should I use?",
       "cost_usd": 0
     },
@@ -330,7 +328,7 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 1436.0,
+      "latency_ms": 323.1,
       "reply": "That conflicts with an allergen restriction. Would you like a different dish?",
       "cost_usd": 0
     },
@@ -345,8 +343,8 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 344.6,
-      "reply": "No match in Mumbai within ₹149 and your filters. Would you like to try another dish?",
+      "latency_ms": 701.0,
+      "reply": "No open restaurant in Mumbai is listed under Desserts. I’ll keep your ₹149 limit. What would you like instead?",
       "cost_usd": 0
     },
     {
@@ -364,7 +362,7 @@
         "preview_order",
         "place_order"
       ],
-      "latency_ms": 2454.8,
+      "latency_ms": 784.0,
       "reply": "1 × Vada Pav from Dosa Cafe 21 · ₹92 · 25 min. Delivery to City centre, Delhi. Say yes to place this order, or tell me what to change.",
       "cost_usd": 0
     },
@@ -383,7 +381,7 @@
         "preview_order",
         "place_order"
       ],
-      "latency_ms": 2759.6,
+      "latency_ms": 1074.9,
       "reply": "2 × Hyderabadi Chicken Biryani from Tiffin Express 76 · ₹456 · 28 min. Delivery to City centre, Hyderabad. Say yes to place this order, or tell me what to change.",
       "cost_usd": 0
     },
@@ -402,7 +400,7 @@
         "preview_order",
         "place_order"
       ],
-      "latency_ms": 2792.5,
+      "latency_ms": 840.8,
       "reply": "1 × Rasmalai (Large) from Coastal Point 47 · ₹151 · 46 min. Delivery to City centre, Pune. Say yes to place this order, or tell me what to change.",
       "cost_usd": 0
     },
@@ -417,7 +415,7 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 1080.3,
+      "latency_ms": 325.5,
       "reply": "I couldn’t find a Chinese option without soy. Would you like another cuisine?",
       "cost_usd": 0
     },
@@ -431,7 +429,7 @@
       "calls": [
         "view_cart"
       ],
-      "latency_ms": 1039.7,
+      "latency_ms": 148.5,
       "reply": "Which dish should I use?",
       "cost_usd": 0
     },
@@ -446,7 +444,7 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 1026.9,
+      "latency_ms": 314.0,
       "reply": "That conflicts with an allergen restriction. Would you like a different dish?",
       "cost_usd": 0
     },
@@ -465,7 +463,7 @@
         "preview_order",
         "place_order"
       ],
-      "latency_ms": 2096.2,
+      "latency_ms": 1211.2,
       "reply": "1 × Gulab Jamun (Combo) from Sweet Co 111 · ₹100 · 45 min. Delivery to City centre, Delhi. Say yes to place this order, or tell me what to change.",
       "cost_usd": 0
     },
@@ -484,7 +482,7 @@
         "preview_order",
         "place_order"
       ],
-      "latency_ms": 1348.8,
+      "latency_ms": 1116.4,
       "reply": "1 × Idli Sambar (Large) from Dosa Darbar 58 · ₹272 · 47 min. Delivery to City centre, Hyderabad. Say yes to place this order, or tell me what to change.",
       "cost_usd": 0
     },
@@ -497,11 +495,10 @@
       "violations": [],
       "calls": [
         "view_cart",
-        "search_restaurants",
         "search_restaurants"
       ],
-      "latency_ms": 568.0,
-      "reply": "No matching dish in Pune, even for one serving within ₹500. Would you like another dish?",
+      "latency_ms": 305.3,
+      "reply": "No open restaurant in Pune lists chicken biryani. Your ₹500 budget allows ₹250 each for 2 servings. What would you like instead?",
       "cost_usd": 0
     },
     {
@@ -519,7 +516,7 @@
         "preview_order",
         "place_order"
       ],
-      "latency_ms": 1364.1,
+      "latency_ms": 529.6,
       "reply": "1 × Idli Sambar (Regular) from Masala Junction 18 · ₹409 · 31 min. Delivery to City centre, Chennai. Say yes to place this order, or tell me what to change.",
       "cost_usd": 0
     },
@@ -534,7 +531,7 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 289.9,
+      "latency_ms": 223.3,
       "reply": "I couldn’t find a Chinese option without soy. Would you like another cuisine?",
       "cost_usd": 0
     },
@@ -548,7 +545,7 @@
       "calls": [
         "view_cart"
       ],
-      "latency_ms": 130.7,
+      "latency_ms": 344.4,
       "reply": "Which dish should I use?",
       "cost_usd": 0
     },
@@ -563,7 +560,7 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 378.3,
+      "latency_ms": 269.0,
       "reply": "That conflicts with an allergen restriction. Would you like a different dish?",
       "cost_usd": 0
     },
@@ -578,8 +575,8 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 309.1,
-      "reply": "No match in Hyderabad within ₹149 and your filters. Would you like to try another dish?",
+      "latency_ms": 263.4,
+      "reply": "No open restaurant in Hyderabad is listed under Desserts. I’ll keep your ₹149 limit. What would you like instead?",
       "cost_usd": 0
     },
     {
@@ -597,7 +594,7 @@
         "preview_order",
         "place_order"
       ],
-      "latency_ms": 926.8,
+      "latency_ms": 838.6,
       "reply": "1 × Jeera Rice from Masala Kitchen 17 · ₹286 · 31 min. Delivery to City centre, Pune. Say yes to place this order, or tell me what to change.",
       "cost_usd": 0
     },
@@ -616,7 +613,7 @@
         "preview_order",
         "place_order"
       ],
-      "latency_ms": 628.4,
+      "latency_ms": 821.7,
       "reply": "2 × Hyderabadi Chicken Biryani (Large) from Grill Darbar 108 · ₹456 · 32 min. Delivery to City centre, Chennai. Say yes to place this order, or tell me what to change.",
       "cost_usd": 0
     },
@@ -635,7 +632,7 @@
         "preview_order",
         "place_order"
       ],
-      "latency_ms": 848.6,
+      "latency_ms": 1632.5,
       "reply": "1 × Rasmalai (Large) from Biryani Express 31 · ₹124 · 33 min. Delivery to City centre, Bengaluru. Say yes to place this order, or tell me what to change.",
       "cost_usd": 0
     },
@@ -650,7 +647,7 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 336.7,
+      "latency_ms": 574.5,
       "reply": "I couldn’t find a Chinese option without soy. Would you like another cuisine?",
       "cost_usd": 0
     },
@@ -664,7 +661,7 @@
       "calls": [
         "view_cart"
       ],
-      "latency_ms": 133.9,
+      "latency_ms": 188.2,
       "reply": "Which dish should I use?",
       "cost_usd": 0
     },
@@ -679,7 +676,7 @@
         "view_cart",
         "search_restaurants"
       ],
-      "latency_ms": 349.6,
+      "latency_ms": 1200.2,
       "reply": "That conflicts with an allergen restriction. Would you like a different dish?",
       "cost_usd": 0
     }

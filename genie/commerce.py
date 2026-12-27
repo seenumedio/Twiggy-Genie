@@ -56,11 +56,18 @@ def sort_key(d, sort_by):
     )
 
 
-def filter_menu(db, p, r, q):
+def menu_rows(db, r, q):
+    """Match dish words on one listing before checking guest-specific constraints."""
+    terms = set(q.dish_query.lower().split())
+    rows = db.execute("SELECT * FROM dishes WHERE restaurant_id=?", (r.id,))
+    return [row for row in rows if not terms or terms.issubset(row["name"].lower().split())]
+
+
+def filter_menu(rows, p, r, q):
     if r.rating < q.min_rating or (q.meal_only and r.cuisine == "Desserts"):
         return []
     matches = []
-    for row in db.execute("SELECT * FROM dishes WHERE restaurant_id=?", (r.id,)):
+    for row in rows:
         d = dish(row, r)
         if conflict(d, p, q.diet, q.exclude_allergens) or (q.veg and d.veg_type != "veg"):
             continue
@@ -69,8 +76,6 @@ def filter_menu(db, p, r, q):
         if d.rating < q.min_dish_rating or not q.min_spice <= d.spice_level <= q.max_spice:
             continue
         if q.max_eta_minutes is not None and d.eta_minutes > q.max_eta_minutes:
-            continue
-        if not all(t in d.name.lower().split() for t in q.dish_query.lower().split()):
             continue
         fields = (d.id, r.id, r.name, r.cuisine, d.name)
         if any(
@@ -92,13 +97,19 @@ def search_restaurants(db, user, p, q):
     if q.city and m.Profile.city_name(q.city) != p.city:
         raise Rejected("Select your profile city.")
     results = []
+    has_restaurant = has_listing = False
     for row in db.execute("SELECT * FROM restaurants WHERE city=?", (p.city,)):
         r = restaurant(row, p)
         if q.restaurant_id and q.restaurant_id != r.id:
             continue
         if (q.open_only and not r.is_open) or q.cuisine.lower() not in r.cuisine.lower():
             continue
-        dishes = filter_menu(db, p, r, q)
+        has_restaurant = True
+        rows = menu_rows(db, r, q)
+        if not rows:
+            continue
+        has_listing = True
+        dishes = filter_menu(rows, p, r, q)
         if dishes:
             results.append(
                 m.Match(
@@ -121,13 +132,25 @@ def search_restaurants(db, user, p, q):
             sort_key(r.top_dish, q.sort_by),
         )
 
-    return m.Results(restaurants=sorted(results, key=rank)[: q.limit], city=p.city, budget=p.budget)
+    # A search narrowed to one restaurant cannot prove city-wide absence.
+    missing = None
+    if q.open_only and not q.restaurant_id and not q.query:
+        if q.cuisine and not has_restaurant:
+            missing = "cuisine"
+        elif q.dish_query and not q.cuisine and not has_listing:
+            missing = "dish"
+    return m.Results(
+        restaurants=sorted(results, key=rank)[: q.limit],
+        city=p.city,
+        budget=p.budget,
+        missing_listing=missing,
+    )
 
 
 def get_menu(db, user, p, q):
     """Get eligible dishes for a restaurant (R001 etc). Closed menus are read-only. Returns preparation, ETA, allergen and diet labels."""
     r = find_restaurant(db, p, q.restaurant_id)
-    return m.MenuResult(restaurant=r, dishes=filter_menu(db, p, r, q))
+    return m.MenuResult(restaurant=r, dishes=filter_menu(menu_rows(db, r, q), p, r, q))
 
 
 def basket(db, user, p, diet=None, avoid=(), cap=None):

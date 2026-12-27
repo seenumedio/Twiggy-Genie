@@ -232,6 +232,10 @@ class Results(Model):
     restaurants: list[Match]
     city: str
     budget: int
+    missing_listing: Literal["dish", "cuisine"] | None = Field(
+        default=None,
+        description="Set only when the requested dish or cuisine is absent from open menus in this city, before personal filters.",
+    )
 
 
 class MenuResult(Model):

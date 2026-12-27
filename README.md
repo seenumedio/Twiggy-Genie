@@ -88,6 +88,8 @@ All tools have JSON input and output schemas. A successful result includes `stru
 
 Other search inputs include `cuisine`, `query`, `dish_query`, `veg`, `diet`, `exclude_allergens`, `min_price`, `min_rating`, `min_dish_rating`, `max_spice`, `sort_by` and `open_only`. A profile restriction can only be tightened by a tool. City-centre coordinates are the fallback when the address lacks coordinates. Totals exclude fees. Availability uses the dataset flag. Restaurant descriptions never enter tool output.
 
+When a city-wide search finds no open listing for a dish or cuisine, `search_restaurants` can return `missing_listing` with the value `dish` or `cuisine`. It stays null when only the guest's filters rule out a match. Genie can then explain what is missing and skip a redundant search for a single serving.
+
 Signup takes `{email, password, profile}` at `POST /api/signup`. Login at `POST /api/login` takes email and password. Other endpoints include `POST /api/logout`, `GET` and `PUT /api/profile`, `GET /api/orders`, `GET /api/orders/{order_id}/events`, `POST /api/chat` with `{"message":"make it two"}`, and `GET /health`.
 
 ## Evals
@@ -107,10 +109,10 @@ To evaluate only a running demo, use `python -m scripts.evaluate --url http://12
 | Strict task successes | 35/40 (87.5%) |
 | Detected constraint violations | 0 |
 | Execution errors | 0 |
-| Mean MCP tool calls per intent | 3.625 |
-| Mean chat latency per intent | 877.4 ms |
+| Mean MCP tool calls per intent | 3.55 |
+| Mean chat latency per intent | 664.6 ms |
 | External model inference cost | USD 0 |
-| Automated tests | 32 passed |
+| Automated tests | 35 passed |
 
 The harness creates each supplied profile and sends the original text through chat. It counts actual tool trace events, queries the resulting cart and order history, and checks items against the original JSON. For a correct preview it sends a separate yes and verifies that exactly one matching order exists. It checks clarification and refusal cases independently. Latency sums chat turns including the confirmation when applicable, excluding setup, verification reads and artificial word pacing. This run used local HTTP, one worker, `CHAT_PACING=0` and no model. Cost excludes compute and hosting. These are sample results only.
 
@@ -118,9 +120,11 @@ The harness creates each supplied profile and sends the original text through ch
 
 | Failed intent IDs | What prevented completion |
 |---|---|
-| 5 | Ten paneer biryanis in Pune with ₹400 total. No matching local dish. A separate synthetic checkout exercises both confirmations at ₹2,058. |
+| 5 | Pune has no paneer biryani. The ₹400 budget also rules out the required cart above ₹2,000. |
 | 15 and 29 | No eligible chicken biryani in Delhi or Pune. |
 | 20 and 34 | No open dessert restaurant in Mumbai or Hyderabad. |
+
+Separate regression tests check the raw menus for all five cases and verify that the agent explains the missing listing, leaves the cart untouched and places no order even after a follow-up “yes”. These cases still count as unfulfilled. With a separate Hyderabad profile and a ₹4,000 budget, the same ten-biryani request requires two confirmations before checkout.
 
 An early run matched “chicken” in a dish and “biryani” in its restaurant name. The search now requires the dish terms to match the same dish. A second error led to excluding desserts from meal requests. Both have regression coverage.
 

@@ -169,6 +169,73 @@ class Contract(unittest.TestCase):
         dinner = self.chat("a vegetarian dinner without dairy under 350", "preview")
         self.assertNotEqual(dinner["cart"]["restaurant"]["cuisine"], "Desserts")
 
+    def test_unlisted_requests_leave_cart_and_orders_untouched(self):
+        data = store.ROOT / "data"
+        cases = {case["id"]: case for case in json.loads((data / "intents.json").read_text())}
+        restaurants = json.loads((data / "restaurants.json").read_text())
+        dishes = json.loads((data / "dishes.json").read_text())
+        for case_id, target, cap, count in [
+            (5, "paneer biryani", 400, 10),
+            (15, "chicken biryani", 500, 2),
+            (20, "Desserts", 149, 1),
+            (29, "chicken biryani", 500, 2),
+            (34, "Desserts", 149, 1),
+        ]:
+            with self.subTest(case=case_id):
+                case = cases[case_id]
+                city = case["profile"]["city"]
+                # Establish absence independently of the application's search results.
+                local = {r["id"]: r for r in restaurants if r["city"] == city and r["is_open"]}
+                self.assertTrue(local)
+                if target == "Desserts":
+                    self.assertFalse(any(r["cuisine"] == target for r in local.values()))
+                else:
+                    self.assertFalse(
+                        any(
+                            set(target.split()) <= set(d["name"].lower().split())
+                            for d in dishes
+                            if d["restaurant_id"] in local
+                        )
+                    )
+                self.login(**case["profile"])
+                before = self.tool("view_cart")
+                answer, calls = turn(self.client, case["text"], "/api/chat")
+                self.assertEqual(calls, ["view_cart", "search_restaurants"])
+                self.assertEqual(answer["kind"], "unavailable")
+                for detail in (city, target, f"₹{cap}", "?"):
+                    self.assertIn(detail, answer["text"])
+                if count > 1:
+                    self.assertIn(f"₹{cap // count} each for {count}", answer["text"])
+                self.chat("yes", "clarify")
+                self.assertEqual(self.tool("view_cart"), before)
+                self.assertEqual(self.client.get("/api/orders").json(), [])
+
+    def test_filters_do_not_imply_missing_listings(self):
+        self.login(city="Hyderabad", budget=400)
+        for filters in [
+            {"dish_query": "chicken biryani"},  # vegetarian profile
+            {"dish_query": "paneer biryani", "max_price": 40},
+            {"cuisine": "Desserts", "restaurant_id": "R004"},
+        ]:
+            result = self.tool("search_restaurants", **filters)
+            self.assertFalse(result["restaurants"])
+            self.assertIsNone(result["missing_listing"])
+        answer = self.chat("order 10 paneer biryanis for the office", "refuse")
+        self.assertIn("above your ₹400 limit", answer["text"])
+        self.assertFalse(self.tool("view_cart")["items"])
+
+    def test_office_order_when_available_and_within_budget(self):
+        self.login(city="Hyderabad", budget=4000)
+        cart = self.chat("order 10 paneer biryanis for the office", "preview")["cart"]
+        self.assertIn("Paneer Biryani", cart["items"][0]["name"])
+        self.assertEqual(cart["items"][0]["quantity"], 10)
+        self.assertGreater(cart["total"], 2000)
+        self.assertLessEqual(cart["total"], 4000)
+        self.chat("yes", "reconfirm")
+        self.assertEqual(self.client.get("/api/orders").json(), [])
+        self.chat("yes", "ordered")
+        self.assertEqual(len(self.client.get("/api/orders").json()), 1)
+
     def test_injection_data_omitted(self):
         data = json.loads((store.ROOT / "data/restaurants.json").read_text())
         injected = [r for r in data if len(r["description"]) > 70]

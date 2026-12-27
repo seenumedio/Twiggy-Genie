@@ -409,7 +409,8 @@ class Turn:
         found = await self.tool(search_tool, **q)
         options = found["restaurants"]
         if not options:
-            if count > 1:
+            missing = found.get("missing_listing")
+            if count > 1 and not missing:
                 single = await self.tool(
                     "search_restaurants", **dict(q, max_price=cap, sort_by="price", limit=1)
                 )
@@ -425,11 +426,6 @@ class Turn:
                         f"That would cost at least ₹{total}, above your ₹{cap} limit.{warning} Would you like fewer servings?",
                         {},
                     )
-            reason = (
-                " in this restaurant"
-                if items and "restaurant_id" in q
-                else f" in {self.profile.city}"
-            )
             if (
                 q.get("dish_query")
                 and re.search(
@@ -458,6 +454,22 @@ class Turn:
                     "I couldn’t find a Chinese option without soy. Would you like another cuisine?",
                     {},
                 )
+            if missing and not proposed:
+                if missing == "dish":
+                    reason = f"No open restaurant in {found['city']} lists {q['dish_query']}."
+                else:
+                    reason = f"No open restaurant in {found['city']} is listed under {q['cuisine']}."
+                budget = (
+                    f"Your ₹{cap} budget allows ₹{cap // count} each for {count} servings."
+                    if count > 1
+                    else f"I’ll keep your ₹{cap} limit."
+                )
+                return "unavailable", f"{reason} {budget} What would you like instead?", {}
+            reason = (
+                " in this restaurant"
+                if items and "restaurant_id" in q
+                else f" in {self.profile.city}"
+            )
             if count > 1:
                 return (
                     "unavailable",
