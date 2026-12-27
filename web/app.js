@@ -215,6 +215,10 @@ async function ask(message) {
   modal.close();
   busy = true;
   $("#send").disabled = true;
+  const controls = document.querySelectorAll(
+    "#lines button, .suggestions button, #orders, [data-profile]",
+  );
+  controls.forEach((button) => (button.disabled = true));
   input.value = "";
   offer();
   $("#welcome").hidden = true;
@@ -230,7 +234,7 @@ async function ask(message) {
   thread.append(node("div", message, "user"), reply);
   bottom();
   let full = "",
-    done = false;
+    done = null;
   try {
     const response = await api("chat", { message }, "POST", true);
     await events(response, (event, data) => {
@@ -260,9 +264,8 @@ async function ask(message) {
         full += data;
         text.textContent = full;
       } else if (event === "done") {
-        done = true;
+        done = data;
         text.textContent = data.text;
-        finish(data, content);
       } else if (event === "error") throw new Error(data);
       bottom();
     });
@@ -272,13 +275,17 @@ async function ask(message) {
     text.textContent = err.message;
   } finally {
     try {
-      drawCart(await api("view_cart", {}));
+      // A preview already contains the authoritative cart. Refresh other turns
+      // before publishing the next actions so a quick tap cannot be lost.
+      if (!done?.cart) drawCart(await api("view_cart", {}));
     } catch (e) {
       notify(e.message);
     }
-    bottom();
     busy = false;
+    controls.forEach((button) => (button.disabled = false));
     $("#send").disabled = false;
+    if (done) finish(done, content);
+    bottom();
     if (innerWidth > 800) input.focus();
   }
 }
