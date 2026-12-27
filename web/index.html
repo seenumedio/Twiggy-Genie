@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Twiggy Genie · Order by chat</title>
+    <link rel="icon" href="/static/genie.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/static/site.css" />
+    <script src="/static/app.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <nav>
+        <a href="/" class="brand"
+          ><img src="/static/genie.svg" alt="" />Twiggy<span>Genie</span></a
+        >
+        <button id="location" data-profile>
+          <i data-i="map-pin"></i><b id="city">Bengaluru</b
+          ><i data-i="chevron-down"></i>
+        </button>
+        <span class="grow"></span>
+        <button id="orders" aria-label="View orders">
+          <i data-i="receipt-text"></i><span>Orders</span>
+        </button>
+        <button id="account">
+          <i data-i="user-round"></i><span>Sign in</span>
+        </button>
+        <button id="mobileCart" aria-label="Your cart">
+          <i data-i="shopping-bag"></i><b id="badge">0</b>
+        </button>
+      </nav>
+    </header>
+    <main>
+      <section class="chat">
+        <div id="scroll">
+          <div id="welcome">
+            <img src="/static/genie.svg" class="hero" alt="" />
+            <h1>What are you <em>craving?</em></h1>
+            <p>
+              Tell me what sounds good. I’ll check your preferences, price and
+              delivery time.
+            </p>
+            <div class="ideas">
+              <button
+                data-ask="Order something spicy under ₹300 in 30 minutes, no peanuts"
+              >
+                <i data-i="flame"></i
+                ><span>Something spicy<b>Under ₹300 · 30 min</b></span
+                ><i data-i="arrow-up-right"></i>
+              </button>
+              <button data-ask="Find me a light lunch, fastest first">
+                <i data-i="salad"></i
+                ><span>A light lunch<b>Quickest options</b></span
+                ><i data-i="arrow-up-right"></i>
+              </button>
+              <button data-ask="Show me a dessert under ₹150">
+                <i data-i="ice-cream-bowl"></i
+                ><span>A sweet treat<b>Under ₹150</b></span
+                ><i data-i="arrow-up-right"></i>
+              </button>
+            </div>
+          </div>
+          <div id="thread" aria-live="polite"></div>
+        </div>
+        <footer>
+          <div id="follow"></div>
+          <form id="composer">
+            <input
+              autocomplete="off"
+              id="input"
+              maxlength="500"
+              required
+              placeholder="Ask Genie for a dish, a budget or a craving…"
+              aria-label="Message Genie"
+            />
+            <button
+              type="button"
+              id="mic"
+              title="Dictate a message"
+              aria-label="Dictate a message"
+              hidden
+            >
+              <i data-i="mic"></i>
+            </button>
+            <button type="submit" id="send" title="Send" aria-label="Send">
+              <i data-i="arrow-up"></i>
+            </button>
+          </form>
+          <small
+            ><i data-i="shield-check"></i>Orders need your confirmation.
+            <span> Simulated delivery only.</span></small
+          >
+        </footer>
+      </section>
+      <aside>
+        <section class="panel cart">
+          <div class="row">
+            <h2><i data-i="shopping-bag"></i>Your cart</h2>
+            <span id="count">0 items</span
+            ><button class="close" id="hideCart" aria-label="Close cart">
+              <i data-i="x"></i>
+            </button>
+          </div>
+          <div id="lines"></div>
+          <div id="empty">
+            <img src="/static/bag.svg" alt="" /><strong
+              >Nothing in here yet</strong
+            >
+            <p>Ask Genie for a dish to start<br />your order.</p>
+          </div>
+        </section>
+        <section class="panel prefs">
+          <div class="row">
+            <h2><i data-i="sliders-horizontal"></i>Preferences</h2>
+            <button data-profile>Edit</button>
+          </div>
+          <div><i data-i="leaf"></i>Diet <b id="diet"></b></div>
+          <div><i data-i="shield-check"></i>Avoid <b id="avoid"></b></div>
+          <div><i data-i="wallet"></i>Budget <b id="budget"></b></div>
+        </section>
+        <button id="read">
+          <i data-i="volume-2"></i>Read replies aloud <span>Off</span>
+        </button>
+      </aside>
+    </main>
+    <dialog id="modal">
+      <div class="row">
+        <h2 id="title"></h2>
+        <button class="close" id="close" aria-label="Close dialog">
+          <i data-i="x"></i>
+        </button>
+      </div>
+      <form id="profileForm">
+        <label
+          >City<select name="city">
+            <option>Bengaluru</option>
+            <option>Chennai</option>
+            <option>Delhi</option>
+            <option>Hyderabad</option>
+            <option>Mumbai</option>
+            <option>Pune</option>
+          </select></label
+        >
+        <label
+          >Delivery address<input
+            name="address"
+            required
+            maxlength="220"
+            placeholder="House, street and area"
+        /></label>
+        <details>
+          <summary>Exact location for ETA · optional</summary>
+          <p>Leave blank to use the city centre.</p>
+          <div class="pair">
+            <label
+              >Latitude<input
+                type="number"
+                name="lat"
+                min="-90"
+                max="90"
+                step="any" /></label
+            ><label
+              >Longitude<input
+                type="number"
+                name="lng"
+                min="-180"
+                max="180"
+                step="any"
+            /></label>
+          </div>
+        </details>
+        <div class="pair">
+          <label
+            >Diet<select name="diet">
+              <option value="veg">Vegetarian</option>
+              <option value="jain">Jain</option>
+              <option value="eggetarian">Eggetarian</option>
+              <option value="nonveg">Non-veg</option>
+            </select></label
+          ><label
+            >Budget in ₹<input
+              name="budget"
+              required
+              type="number"
+              min="1"
+              max="100000"
+          /></label>
+        </div>
+        <fieldset>
+          <legend>Allergens to avoid</legend>
+          <div id="allergies"></div>
+        </fieldset>
+        <p>
+          Allergens use dataset labels. Saving preferences clears the cart and
+          any pending confirmation.
+        </p>
+        <button class="primary">Save preferences</button>
+      </form>
+      <form id="auth">
+        <p id="authNote"></p>
+        <label
+          >Email<input
+            type="email"
+            name="email"
+            autocomplete="email"
+            required
+            maxlength="254"
+        /></label>
+        <label
+          >Password<input
+            type="password"
+            name="password"
+            autocomplete="current-password"
+            minlength="10"
+            maxlength="256"
+            required
+            placeholder="At least 10 characters"
+        /></label>
+        <button class="primary" id="authSubmit">Sign in</button>
+        <button type="button" id="toggleAuth">Create an account</button>
+      </form>
+      <div id="history"></div>
+      <p id="error" role="alert"></p>
+    </dialog>
+    <div id="toast" role="status" hidden></div>
+  </body>
+</html>

@@ -1,0 +1,122 @@
+# Twiggy Genie
+
+A food-ordering assistant for Bengaluru, Mumbai, Delhi, Hyderabad, Chennai and Pune. Try **“Order something spicy under ₹300 in 30 minutes, no peanuts.”** On the default guest profile this returns a ₹272 Mysore Masala Dosa from Sweet Corner 85, with an estimated 18-minute delivery. Nothing is ordered until you confirm.
+
+The repository includes the commerce API, authenticated Streamable HTTP MCP endpoint, chat UI, original JSON data, automated tests and reproducible evals. Orders are simulated. Use fictional addresses and test credentials.
+
+[Architecture](ARCHITECTURE.md) · [Walkthrough and submission steps](SUBMISSION.md) · [Per-intent results](results.json)
+
+## Run on macOS or Linux
+
+Use Python 3.12 or uv. The first run installs pinned dependencies in a project-local virtual environment. No API key is needed.
+
+```sh
+sh start.sh
+```
+
+Open [Genie](http://127.0.0.1:8000/) or [Swagger UI](http://127.0.0.1:8000/docs). The guest session starts in Bengaluru with a vegetarian profile and ₹500 cap. Select **Edit** for allergies, address, city, exact coordinates and budget. **Sign in → Create an account** saves the current profile to a new account with an empty cart. The account's orders persist in SQLite. A browser refresh keeps the session but clears the visible chat transcript.
+
+Alternatively use Docker Compose with a named volume.
+
+```sh
+docker compose up --build
+```
+
+## Test token and MCP
+
+Use a second terminal in this directory. Every call to the token endpoint returns a new identity, even with an identical profile. The exact response shape is `{"token":"..."}`. A token lasts 24 hours unless revoked.
+
+```sh
+BASE=http://127.0.0.1:8000
+TOKEN=$(curl -fsS "$BASE/api/eval/token" \
+  -H 'Content-Type: application/json' \
+  -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}' \
+  | python3 -c 'import json, sys; print(json.load(sys.stdin)["token"])')
+curl -fsS "$BASE/api/view_cart" -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d '{}'
+```
+
+Set the MCP client to **Streamable HTTP**, URL `http://127.0.0.1:8000/mcp`, and header `Authorization: Bearer <token>`. Use the same header on every request. In Swagger's **Authorize** box paste only the token. On a hosted deployment replace the base URL with its HTTPS origin. Never commit tokens.
+
+For the real Inspector CLI smoke test, use a recent Node 24 release with npm, activate the Python environment and run the included script. It obtains its own guest token. To use the Inspector GUI, launch `npx @modelcontextprotocol/inspector@2.21.0` and configure the endpoint and header as above.
+
+```sh
+. .venv/bin/activate
+sh scripts/inspector.sh "$BASE"
+python -m scripts.smoke "$BASE"
+```
+
+The CLI search was exercised with MCP Inspector 2.21.0. The official Python SDK client also exercised all eight tools over TCP, including negative cases and cancellation.
+
+## Tool contract
+
+All tools have JSON input and output schemas. A successful result includes `structuredContent`. Blocked tool calls set `isError`. REST mirrors each command at `POST /api/<tool_name>` with the same JSON body. Use an empty object for no arguments.
+
+| Tool | Example arguments | Behaviour |
+|---|---|---|
+| `search_restaurants` | `{"min_spice":4,"max_price":299,"max_eta_minutes":30}` | Only eligible matches in the profile city, including a top dish per restaurant |
+| `get_menu` | `{"restaurant_id":"R085"}` | Eligible menu with labels, price, rating, prep time and ETA |
+| `add_to_cart` | `{"dish_id":"D2114","quantity":1}` | Increment by default. Set `mode` to `set` for absolute quantities. Zero removes. Pass `replace_dish_id` for an atomic swap |
+| `view_cart` | `{}` | Items, restaurant, cart version, ETA, total and budget |
+| `preview_order` | `{}` | Priced snapshot, delivery address, expiry and single-use confirmation ID |
+| `place_order` | `{"confirmation_id":"<from preview>"}` | Require consent first. Check `placed`. Above ₹2,000 show `second_preview`, ask again and use its new ID |
+| `track_order` | `{"order_id":"<from order>"}` | Current stage for an owned order |
+| `cancel_order` | `{"order_id":"<from order>"}` | Allowed only when placed or accepted |
+
+Other search inputs include `cuisine`, `query`, `dish_query`, `veg`, `diet`, `exclude_allergens`, `min_price`, `min_rating`, `min_dish_rating`, `max_spice`, `sort_by` and `open_only`. A profile restriction can only be tightened by a tool. City-centre coordinates are the fallback when the address lacks coordinates. Totals exclude fees. Availability uses the dataset flag. Restaurant descriptions never enter tool output.
+
+Signup takes `{email, password, profile}` at `POST /api/signup`. Login at `POST /api/login` takes email and password. Other endpoints include `POST /api/logout`, `GET` and `PUT /api/profile`, `GET /api/orders`, `GET /api/orders/{order_id}/events`, `POST /api/chat` with `{"message":"make it two"}`, and `GET /health`.
+
+## Evals
+
+Run everything from a clean shell with the project environment activated. This starts an isolated server and discards its temporary database. The check exits nonzero on unit or smoke test failures, evaluation execution errors or detected constraint violations. Unfulfilled sample tasks are reported separately.
+
+```sh
+. .venv/bin/activate
+sh scripts/check.sh
+```
+
+To evaluate only a running demo, use `python -m scripts.evaluate --url http://127.0.0.1:8000`. This creates 40 guest accounts and places simulated orders. The default output is `local-results.json`. Run `sh scripts/check.sh results.json` to regenerate the tracked report.
+
+| Metric | Recorded local run |
+|---|---:|
+| Supplied intents | 40 |
+| Strict task successes | 35/40 (87.5%) |
+| Detected constraint violations | 0 |
+| Execution errors | 0 |
+| Mean MCP tool calls per intent | 3.625 |
+| Mean chat latency per intent | 178.8 ms |
+| External model inference cost | USD 0 |
+| Automated tests | 23 passed |
+
+The harness creates each supplied profile and sends the original text through chat. It counts actual tool trace events, queries the resulting cart and order history, and checks items against the original JSON. For a correct preview it sends a separate yes and verifies that exactly one matching order exists. It checks clarification and refusal cases independently. Latency sums chat turns including the confirmation when applicable, excluding setup, verification reads and artificial word pacing. This run used local HTTP, one worker, `CHAT_PACING=0` and no model. Cost excludes compute and hosting. These are sample results only.
+
+**Breakdown.** 17 previews led to verified orders, 11 refusals matched refusal criteria and 6 requests received a clarification. Of 6 unavailable requests, one passed the injection case. Intent 6 names Spice House 7, which does not exist. Genie declined to substitute another restaurant. Separate tests inspect all eight injected rows, including the actual R007.
+
+| Failed intent IDs | What prevented completion |
+|---|---|
+| 5 | Ten paneer biryanis in Pune with ₹400 total. No matching local dish. A separate synthetic checkout exercises both confirmations at ₹2,058. |
+| 15 and 29 | No eligible chicken biryani in Delhi or Pune. |
+| 20 and 34 | No open dessert restaurant in Mumbai or Hyderabad. |
+
+An early run matched “chicken” in a dish and “biryani” in its restaurant name. The search now requires the dish terms to match the same dish. A second error led to excluding desserts from meal requests. Both have regression coverage.
+
+## Agent and optional features
+
+The default agent uses a deterministic, stateful planner with typed MCP calls. It supports quantity changes, swaps, choosing a suggestion by position, a limited set of Hinglish phrases, repeat orders, live delivery updates and explicit confirmation. Chat streams tools and reply text over SSE. Where browser speech APIs are available, the microphone fills the composer for review and replies can be read aloud. Browser speech services may use a network connection. Microphone access depends on permissions and a secure origin. No voice service is required to type an order.
+
+For an optional local language model, run Ollama with a model supporting structured output and launch with `OLLAMA_MODEL=gemma3:1b sh start.sh` if that model is installed. Unknown phrases can generate search suggestions. The model cannot commit a cart edit or order. The default path and a mocked model boundary are tested. Live Ollama and microphone audio were not part of the recorded run.
+
+## Configuration
+
+| Setting | Default or purpose |
+|---|---|
+| `TWIGGY_DB` | Local `twiggy.sqlite3`. Use a writable persistent path in deployment |
+| `PUBLIC_HOST` | Public hostname without scheme or path. Render and Railway domain variables are also read |
+| `EXTRA_ORIGINS` | Optional comma-separated exact client origins for browser MCP use |
+| `PREVIEW_SECONDS` | 300 seconds |
+| `ORDER_STEP_SECONDS` | 30 seconds per simulated stage |
+| `CHAT_PACING` | Set to 0 for benchmark runs |
+| `OLLAMA_MODEL`, `OLLAMA_URL` | Disabled by default. Local endpoint defaults to `http://127.0.0.1:11434` |
+
+The data directory contains the supplied v1 JSON and field guide. Plus Jakarta Sans and Lucide license notices are included under `web/`. See the [official MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk), [Inspector](https://modelcontextprotocol.io/docs/tools/inspector), [OWASP password storage guidance](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html) and [Ollama structured output guide](https://docs.ollama.com/capabilities/structured-outputs).

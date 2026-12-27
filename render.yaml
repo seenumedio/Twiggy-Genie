@@ -1,0 +1,10 @@
+services:
+  - type: web
+    runtime: docker
+    name: twiggy-genie
+    plan: free
+    healthCheckPath: /health
+    dockerfilePath: ./Dockerfile
+    envVars:
+      - key: TWIGGY_DB
+        value: /state/twiggy.sqlite3
