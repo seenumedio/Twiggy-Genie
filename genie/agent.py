@@ -6,6 +6,7 @@ import logging
 import os
 import re
 import time
+from collections import Counter
 
 from fastapi import Request
 from fastapi.responses import StreamingResponse
@@ -281,6 +282,13 @@ class Turn:
                 return "clarify", "No past orders in this city yet. Which dish would you like?", {}
             if items:
                 return "clarify", "Your cart already has items. Should we start over?", {}
+            if "usual" in t:
+                singles = [order for order in past if len(order.items) == 1]
+                if singles:
+                    # Counter keeps insertion order, so ties favor the most recent order.
+                    counts = Counter(order.items[0].id for order in singles)
+                    favorite = counts.most_common(1)[0][0]
+                    past = [order for order in singles if order.items[0].id == favorite]
             if len(past[0].items) != 1:
                 return (
                     "clarify",

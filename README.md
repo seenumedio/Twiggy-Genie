@@ -43,6 +43,8 @@ For Render, add the key as a server environment variable, save and deploy. Keep 
 
 Try **“Show the menu at R085”** or **“I fancy a crisp savoury pancake”** on a fresh cart. A **Gemini** badge means a validated function call came back. **Gemini · cached** reuses only that search plan. The following MCP trace shows which tools ran. With no key or during a provider failure the local workflow remains available. No Gemini badge means no verified Gemini result for that turn.
 
+To verify an uncached provider call on the server, run `python -m scripts.check_gemini https://twiggy-genie-17tn.onrender.com`. This uses one guest account. It checks the Gemini planner event, the actual MCP menu call, the dish constraints and the empty cart. It fails closed on a cached or fallback response.
+
 ## Test token and MCP
 
 Use a second terminal in this directory. Every call to the token endpoint returns a new identity, even with an identical profile. The exact response shape is `{"token":"..."}`. A token lasts 24 hours unless revoked.
@@ -106,9 +108,9 @@ To evaluate only a running demo, use `python -m scripts.evaluate --url http://12
 | Detected constraint violations | 0 |
 | Execution errors | 0 |
 | Mean MCP tool calls per intent | 3.625 |
-| Mean chat latency per intent | 470.2 ms |
+| Mean chat latency per intent | 877.4 ms |
 | External model inference cost | USD 0 |
-| Automated tests | 29 passed |
+| Automated tests | 32 passed |
 
 The harness creates each supplied profile and sends the original text through chat. It counts actual tool trace events, queries the resulting cart and order history, and checks items against the original JSON. For a correct preview it sends a separate yes and verifies that exactly one matching order exists. It checks clarification and refusal cases independently. Latency sums chat turns including the confirmation when applicable, excluding setup, verification reads and artificial word pacing. This run used local HTTP, one worker, `CHAT_PACING=0` and no model. Cost excludes compute and hosting. These are sample results only.
 
@@ -126,8 +128,9 @@ An early run matched “chicken” in a dish and “biryani” in its restaurant
 
 - **Core** — FastAPI, SQLite, all eight authenticated MCP tools, interactive search, cart edits, preview, confirmation, tracking and cancellation. The browser streams tool events and text over SSE.
 - **AI** — Gemini selects `search_restaurants` or `get_menu` for fresh discovery. Model-inferred options need a selection. Deterministic checks enforce restrictions and consent. Repeated searches reuse a plan for ten minutes, with fresh menu and profile checks every time. There are no model calls for checkout or tracking.
-- **Extras** — Limited Hinglish, “my usual” for a previous single-item order in the same city, live order updates, and optional speech input and playback on supported browsers. Microphone permission and HTTPS or localhost are required for dictation. Speech services may use the network.
-- **Limitations** — No real payment or dispatch, shared carts or weather integration. Only the supplied ingredient labels can be checked.
+- **Extras** — Limited Hinglish, “my usual” for the most frequently ordered single dish in the current city, a meal shortcut based on India Standard Time, live order updates, and optional speech input and playback on supported browsers. Microphone permission and HTTPS or localhost are required for dictation. Speech services may use the network.
+- **Group orders** — In Preferences, set a budget for the group, such as ₹1,500. Try `order D2114` in Bengaluru and click **Share group order**. A friend can open the 15-minute link in another browser and add an eligible dish. Only share with trusted people. Participants should check their own restrictions against menu labels. Any addition cancels the previous preview. The host reviews the updated cart and confirms. Host edits, checkout, link rotation and revocation end access.
+- **Limitations** — No real payment, dispatch or weather integration. Only the supplied ingredient labels can be checked.
 
 For an optional local language model, run Ollama with a model supporting structured output and launch with `OLLAMA_MODEL=gemma3:1b sh start.sh` if that model is installed. Unknown phrases can generate search suggestions. The model cannot commit a cart edit or order. The default path and a mocked model boundary are tested. Live Ollama and microphone audio were not part of the recorded run.
 
@@ -152,5 +155,5 @@ The data directory contains the supplied v1 JSON and field guide. Plus Jakarta S
 | Tool | Work performed | How the result was checked |
 |---|---|---|
 | ChatGPT and OpenAI Codex | Interpreted the brief and generated substantial portions of the application, including the backend, MCP integration, chat UI, database logic and deployment files. | Automated contracts, isolated guest sessions and SDK calls exercise the public interfaces. |
-| OpenAI Codex | Added Gemini function calling, quota controls, fallback handling, tests, evaluation reporting and documentation. Assisted with GitHub and Render deployment. | Mocked provider responses cover both allowed tools, invalid calls, lost connectivity, rate limits and checkout safety. The recorded evaluation uses no live inference. |
+| OpenAI Codex | Added Gemini function calling, quota controls, fallback handling, shared carts, preference memory, tests, evaluation reporting and documentation. Assisted with GitHub and Render deployment. | Mocked provider responses cover both allowed tools, invalid calls, lost connectivity, rate limits and checkout safety. The recorded evaluation uses no live inference. |
 | Gemini API | Runtime food discovery when configured. Interprets a short query and proposes one read-only tool call. | The server validates arguments, executes MCP calls and obtains prices and availability from the catalogue. |

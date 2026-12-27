@@ -17,7 +17,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.routing import Route
 
-from . import agent, commerce, protocol, store
+from . import agent, commerce, groups, protocol, store
 from . import models as m
 
 public = [
@@ -160,6 +160,26 @@ def register(name, req, res):
 
 for name, (req, res, _, _) in commerce.COMMANDS.items():
     register(name, req, res)
+
+
+@app.post("/api/group")
+def invite(user: User):
+    return groups.share(user)
+
+
+@app.delete("/api/group")
+def end_group(user: User):
+    return groups.close(user)
+
+
+@app.post("/api/group/menu")
+def shared_menu(body: groups.Invitation):
+    return groups.visit(body)
+
+
+@app.post("/api/group/add")
+def join_order(body: groups.Addition):
+    return groups.visit(body)
 
 
 @app.get("/api/orders")

@@ -869,3 +869,26 @@ input {
 #lines > div.row {
   padding: 16px 0;
 }
+#lines .share {
+  width: 100%;
+  margin-top: 8px;
+  color: var(--violet);
+  font-size: 13px;
+}
+#group > * {
+  margin-top: 12px;
+}
+#group .row {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+#group small {
+  display: block;
+  margin-top: 5px;
+}
+#group .row button {
+  background: var(--pale);
+  color: var(--violet);
+  flex-shrink: 0;
+}

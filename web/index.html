@@ -37,7 +37,8 @@
             <img src="/static/genie.svg" class="hero" alt="" />
             <h1>What are you <em>craving?</em></h1>
             <p>
-              Tell me what you’re craving. Searches may go to Gemini, so leave out personal details.
+              Tell me what you’re craving. Searches may go to Gemini, so leave
+              out personal details.
             </p>
             <div class="ideas">
               <button
@@ -47,7 +48,10 @@
                 ><span>Something spicy<b>Under ₹300 · 30 min</b></span
                 ><i data-i="arrow-up-right"></i>
               </button>
-              <button data-ask="Find me a light lunch, fastest first">
+              <button
+                id="mealIdea"
+                data-ask="Find me a light lunch, fastest first"
+              >
                 <i data-i="salad"></i
                 ><span>A light lunch<b>Quickest options</b></span
                 ><i data-i="arrow-up-right"></i>
@@ -219,6 +223,7 @@
         <button type="button" id="toggleAuth">Create an account</button>
       </form>
       <div id="history"></div>
+      <div id="group"></div>
       <p id="error" role="alert"></p>
     </dialog>
     <div id="toast" role="status" hidden></div>

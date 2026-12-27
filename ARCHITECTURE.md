@@ -58,7 +58,13 @@ The server accepts a single `search_restaurants` or `get_menu` call, validates i
 
 The planner caps each response at 128 tokens with an eight-second deadline. One process permits six attempts in a rolling minute and 100 in 24 hours. A 429 pauses calls for 60 seconds. There are no automatic retries. A ten-minute cache keyed by model and normalized query digest stores only read plans. Every request rechecks the current catalogue and user permissions. Restarts reset these limits. The provider's quota and billing settings remain authoritative.
 
-Missing keys, provider errors and invalid calls fall back to local parsing. Ollama can optionally resolve unknown phrases when Gemini is unconfigured. Suggestion IDs are scoped to the account. “My usual” rechecks a recent non-cancelled single-line order from the current city. Tracking, cancellation, selections, edits and explicit consent bypass Gemini.
+Missing keys, provider errors and invalid calls fall back to local parsing. Ollama can optionally resolve unknown phrases when Gemini is unconfigured. Suggestion IDs are scoped to the account. “My usual” ranks single-item orders from the last 25 purchases by frequency, using recency to break ties and skipping cancelled orders and other cities. “Reorder” uses the last eligible order. Both paths recheck current availability and restrictions. Tracking, cancellation, selections, edits and explicit consent bypass Gemini.
+
+## Shared carts
+
+The owner starts a group with `POST /api/group` and revokes it with `DELETE /api/group`. A short-lived random invitation travels in the URL fragment. The browser removes the fragment and sends the invitation only in a JSON body to `POST /api/group/menu` or `POST /api/group/add`. SQLite stores a digest, owner ID, expiry and cart version in `group_links`. Only one invitation is valid per owner.
+
+A participant can see eligible menu labels and add one serving at a time. The host’s city, restaurant, available budget, diet and allergen limits still apply. The participant needs to check their own dietary needs. A guest edit checks the cart version inside the write transaction, invalidates prior previews and advances the invitation version. Other owner edits make the invitation stale. Only the host can review the cart and authorize checkout. The host tab refreshes a shared cart every four seconds while visible. Order tracking uses a separate SSE stream.
 
 ## Operation and limits
 
@@ -72,6 +78,7 @@ SQLite WAL and short transactions support this dataset. The per-account chat loc
 | `genie/protocol.py` | SDK server, Streamable HTTP manager and SDK client |
 | `genie/models.py` | Strict schemas and supported profile labels |
 | `genie/store.py`, `genie/schema.sql` | Seed, transactions, identity and persistence |
+| `genie/groups.py` | Expiring invitations and restricted additions |
 | `genie/commerce.py` | Search, carts, confirmation gate and lifecycle |
 | `genie/planner.py` | Gemini function schemas, validation, timeouts, cache and limits |
 | `genie/language.py`, `genie/agent.py` | Parsing, bounded model hints, dialogue and tool calls |

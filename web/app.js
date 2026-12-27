@@ -156,6 +156,7 @@ function drawCart(cart) {
   lines.append(
     total,
     action("Review order", () => ask("Review cart"), "primary"),
+    action("Share group order", shareCart, "share"),
   );
 }
 function bottom() {
@@ -242,12 +243,18 @@ async function ask(message) {
         pill.title = data.name + " · " + data.ms + " ms";
         trace.append(pill);
       } else if (event === "planner") {
-        const label = data.source === "gemini" ? "Gemini"
-          : data.source === "cache" ? "Gemini · cached"
-          : data.reason === "limit" ? "Local search · AI limit"
-          : "Local search";
+        const label =
+          data.source === "gemini"
+            ? "Gemini"
+            : data.source === "cache"
+              ? "Gemini · cached"
+              : data.reason === "limit"
+                ? "Local search · AI limit"
+                : "Local search";
         const pill = node("span", label);
-        pill.title = data.tool ? "Selected " + data.tool : "Using local filters";
+        pill.title = data.tool
+          ? "Selected " + data.tool
+          : "Using local filters";
         trace.append(pill);
       } else if (event === "delta") {
         full += data;
@@ -317,7 +324,7 @@ async function track(order) {
   }
 }
 function openPanel(id, title) {
-  for (const key of ["profileForm", "auth", "history"])
+  for (const key of ["profileForm", "auth", "history", "group"])
     $("#" + key).hidden = id !== key;
   $("#title").textContent = title;
   $("#error").textContent = "";
@@ -428,7 +435,7 @@ $("#orders").onclick = async () => {
       if (["PLACED", "ACCEPTED"].includes(o.status))
         row.append(action("Cancel", () => ask("Cancel " + o.order_id)));
       if (i === 0 && o.status !== "CANCELLED" && o.city === profile.city)
-        row.append(action("Order again", () => ask("Reorder my usual")));
+        row.append(action("Order again", () => ask("Reorder")));
       history.append(row);
     });
   } catch (e) {
@@ -459,6 +466,148 @@ $("#read").onclick = () => {
   $("#read span").textContent = voice ? "On" : "Off";
   if (!voice) window.speechSynthesis.cancel();
 };
+// A URL fragment keeps the invitation out of HTTP request URLs and access logs.
+let groupPoll;
+async function shareCart() {
+  if (busy) return;
+  openPanel("group", "Share group order");
+  const box = $("#group");
+  box.replaceChildren(node("p", "Creating a link…"));
+  try {
+    const link = await api("group", {});
+    const field = node("input");
+    field.readOnly = true;
+    field.setAttribute("aria-label", "Group order link");
+    field.value = location.origin + "/#group=" + link.invite;
+    const copy = action(
+      "Copy link",
+      async () => {
+        field.select();
+        try {
+          await navigator.clipboard.writeText(field.value);
+          copy.textContent = "Copied";
+        } catch {
+          copy.textContent = "Select and copy the link above";
+        }
+      },
+      "primary",
+    );
+    const stop = action("Stop sharing", async () => {
+      try {
+        await api("group", null, "DELETE");
+        clearInterval(groupPoll);
+        modal.close();
+        notify("Sharing stopped.");
+      } catch (e) {
+        $("#error").textContent = e.message;
+      }
+    });
+    const info = node(
+      "p",
+      "Anyone with this link can add dishes for 15 minutes. Only you can confirm. Editing your cart or creating a new link ends this invitation.",
+    );
+    box.replaceChildren(info, field, copy, stop);
+    const until = Date.now() + 900000;
+    clearInterval(groupPoll);
+    const timer = setInterval(async () => {
+      if (Date.now() > until) return clearInterval(timer);
+      if (busy || document.hidden) return;
+      try {
+        const cart = await api("view_cart", {});
+        if (busy || groupPoll !== timer || cart.version === link.version)
+          return;
+        link.version = cart.version;
+        drawCart(cart);
+        if (!cart.items.length) return clearInterval(timer);
+        offer([["Review cart", "Review cart"]]);
+        info.textContent =
+          "Cart updated. Review the new total before confirming.";
+        notify(info.textContent);
+      } catch {
+        clearInterval(timer);
+      }
+    }, 4000);
+    groupPoll = timer;
+  } catch (e) {
+    box.replaceChildren();
+    $("#error").textContent = e.message;
+  }
+}
+
+async function openInvite(invite) {
+  openPanel("group", "Join group order");
+  const box = $("#group");
+  box.replaceChildren(node("p", "Fetching the shared menu…"));
+  function renderMenu(menu, notice) {
+    box.replaceChildren(node("strong", menu.restaurant), node("p", notice));
+    if (!menu.dishes.length)
+      box.append(
+        node("p", "No more dishes fit the host’s budget and preferences."),
+      );
+    for (const dish of menu.dishes) {
+      const button = action("Add · ₹" + dish.price, async () => {
+        button.disabled = true;
+        $("#error").textContent = "";
+        try {
+          const next = await api("group/add", {
+            invite,
+            version: menu.version,
+            dish_id: dish.id,
+          });
+          renderMenu(
+            next,
+            "Added " + dish.name + ". The host will review and confirm.",
+          );
+          box.parentElement.scrollTop = 0;
+        } catch (e) {
+          $("#error").textContent = e.message;
+          button.disabled = false;
+          if (e.status === 409) await openInvite(invite);
+        }
+      });
+      const row = node("div", undefined, "row");
+      const description = node("div");
+      description.append(
+        node("b", dish.name),
+        node(
+          "small",
+          [
+            diets[dish.veg_type] || "Egg",
+            ...dish.allergens.map((a) => allergens[a]),
+          ].join(" · "),
+        ),
+      );
+      row.append(description, button);
+      box.append(row);
+    }
+  }
+  try {
+    renderMenu(
+      await api("group/menu", { invite }),
+      "Choose for the host’s cart. Check dish labels yourself. Your own profile filters do not apply.",
+    );
+  } catch (e) {
+    box.replaceChildren(node("p", e.message));
+  }
+}
+
+// All supported cities follow India Standard Time.
+const hour = Number(
+  new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Kolkata",
+    hour: "2-digit",
+    hourCycle: "h23",
+  }).format(new Date()),
+);
+const meal =
+  hour >= 5 && hour < 11
+    ? "breakfast"
+    : hour >= 11 && hour < 16
+      ? "lunch"
+      : "dinner";
+$("#mealIdea span").firstChild.textContent = "A light " + meal;
+$("#mealIdea").dataset.ask = "Find me a light " + meal + ", fastest first";
+
 async function start() {
   try {
     if (token) profile = await api("profile");
@@ -468,6 +617,11 @@ async function start() {
       profile = await api("profile");
     }
     drawProfile();
+    const match = location.hash.match(/^#group=([a-zA-Z0-9_-]{43})$/);
+    if (match) {
+      history.replaceState(null, "", location.pathname);
+      await openInvite(match[1]);
+    }
     const cart = await api("view_cart", {});
     drawCart(cart);
     if (cart.items.length)

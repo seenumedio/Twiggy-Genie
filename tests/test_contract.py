@@ -333,6 +333,60 @@ class Contract(unittest.TestCase):
         self.chat("yes", "clarify")
         self.assertFalse(self.client.get("/api/orders").json())
 
+    def test_link_guest_can_only_add_and_cannot_replay_or_confirm(self):
+        self.login(budget=1200, address="Private Avenue")
+        self.add("D2114")
+        cid = self.preview()
+        host = self.client.headers.pop("Authorization")
+        self.tool("group", 401)
+        self.client.headers["Authorization"] = host
+        link = self.tool("group")
+        self.client.headers.pop("Authorization")
+        menu = self.tool("group/menu", invite=link["invite"])
+        self.assertEqual(set(menu), {"restaurant", "dishes", "version"})
+        self.assertNotIn("Private Avenue", json.dumps(menu))
+        self.assertTrue(all(d["veg_type"] == "veg" for d in menu["dishes"]))
+        self.tool("group/add", 409, **link, dish_id="D0001")
+        self.tool("group/add", 422, **link, dish_id="D2114", quantity=0)
+        result = self.tool("group/add", **link, dish_id="D2114")
+        self.tool("group/add", 409, **link, dish_id="D2114")
+        self.tool("place_order", 401, confirmation_id=cid)
+        self.client.headers["Authorization"] = host
+        self.assertEqual(self.tool("view_cart")["total"], 544)
+        self.place(cid, 409)
+        self.chat("yes", "clarify")
+        self.chat("review cart", "preview")
+        self.chat("yes", "ordered")
+        self.tool(
+            "group/add", 404, invite=link["invite"], version=result["version"], dish_id="D2114"
+        )
+
+    def test_link_rotation_revocation_and_tighter_chat_budget(self):
+        self.login(budget=1200)
+        self.tool("group", 409)
+        self.chat("order D2114 under 350", "preview")
+        first = self.tool("group")
+        link = self.tool("group")
+        self.tool("group/menu", 404, invite=first["invite"])
+        self.assertEqual(self.tool("group/menu", invite=link["invite"])["dishes"], [])
+        self.tool("group/add", 409, **link, dish_id="D2114")
+        self.assertTrue(self.client.delete("/api/group").json()["ok"])
+        self.tool("group/menu", 404, invite=link["invite"])
+        link = self.tool("group")
+        with store.transaction(True) as db:
+            db.execute("UPDATE group_links SET expires=0 WHERE user_id=?", (self.user,))
+        self.tool("group/menu", 404, invite=link["invite"])
+
+    def test_usual_uses_frequency_and_reorder_uses_last(self):
+        for dish in ("D2101", "D2101", "D2114"):
+            self.add(dish)
+            self.place(self.preview())
+        favorite = self.chat("my usual", "preview")
+        self.assertEqual(favorite["cart"]["items"][0]["id"], "D2101")
+        self.chat("clear cart", "cart")
+        last = self.chat("reorder", "preview")
+        self.assertEqual(last["cart"]["items"][0]["id"], "D2114")
+
     def with_gemini(self):
         self.enterContext(patch.dict(os.environ, {"LLM_API_KEY": "test-only"}))
         self.enterContext(patch.object(planner, "budget", planner.Budget()))
