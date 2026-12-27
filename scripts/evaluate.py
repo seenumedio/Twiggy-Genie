@@ -1,4 +1,4 @@
-"""Black-box turns, independent assertions against the supplied JSON. No paid APIs."""
+"""Black-box turns, independent assertions against the supplied JSON. Use check.sh for offline runs."""
 
 import argparse
 import json
@@ -153,7 +153,8 @@ def evaluate(http, case):
         "calls": calls,
         "latency_ms": round(latency * 1000, 1),
         "reply": answer["text"],
-        "cost_usd": 0,
+        **({"planner": answer["planner"]} if "planner" in answer else {}),
+        "cost_usd": None if answer.get("planner", {}).get("requested") else 0,
     }
 
 
@@ -205,7 +206,8 @@ def main():
         "mean_latency_ms": round(statistics.mean(r["latency_ms"] for r in completed), 1)
         if completed
         else None,
-        "inference_cost_usd": 0,
+        "model_requests": sum(bool(r.get("planner", {}).get("requested")) for r in rows),
+        "inference_cost_usd": 0 if all(r.get("cost_usd") == 0 for r in rows) else None,
         "first_turns": dict(Counter(r["kind"] for r in rows)),
         "confirmed": sum(r.get("followup") == "ordered" for r in rows),
     }

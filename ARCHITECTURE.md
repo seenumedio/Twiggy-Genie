@@ -13,7 +13,9 @@ flowchart TD
     B -->|Cart panel and tracking| R[Authenticated REST]
     R --> C
     C --> S[(SQLite)]
-    G -->|Unrecognized phrasing only| O[Optional local Ollama]
+    G -->|Fresh search only| P[Gemini planner]
+    P -->|Validated read tool| G
+    G -->|Optional local hints| O[Ollama]
 ```
 
 The MCP Python SDK validates the advertised JSON Schemas and produces structured content and JSON text. Genie's SDK client uses an in-process HTTP transport to the same authenticated ASGI route. This avoids a second TCP hop, loopback port configuration and forwarding a user's bearer token to an arbitrary host. The smoke script exercises the public wire format over TCP. The REST handlers and the eight MCP tools use the same command registry and Pydantic models.
@@ -50,9 +52,13 @@ stateDiagram-v2
 
 ## Agent decisions
 
-The default planner is deterministic. It handles explicit actions, matches dish words and supported filters, and asks one question when there is no actionable target or a reference is ambiguous. It requests eligible results through MCP, checks the selected menu, adds with an expected version, and previews. Suggestions are stored by account so “the second one” can refer to a prior list. “My usual” uses the latest non-cancelled order in the same city from recent history and supports a single line. Reordering still checks availability, price and safety.
+Gemini is the tool selector for new food searches when a server key is configured. The planner sends one short message to the Gemini Interactions API with `store=false` and two reduced schemas. Account records, cart contents, bearer credentials, history and catalogue descriptions are excluded. A heuristic skips obvious sensitive text. It cannot identify all personal details, so use fictional requests.
 
-With Ollama configured, unrecognized phrases may yield validated search hints. The prompt includes user text only. A model proposal leads to selectable suggestions. The model gets no credentials, IDs for checkout, order history, or tool execution authority. The workflow can operate with the model offline. Natural-language coverage is bounded. Complex group orders, unlisted food restrictions and arbitrary paraphrases can require clarification.
+The server accepts a single `search_restaurants` or `get_menu` call, validates it with the MCP input models, and requires a restaurant ID in the user’s message before opening its menu. Explicit filters win. If the model interprets an unfamiliar craving, the user must select a suggested item before any write. For recognized direct orders, the workflow uses the locally parsed constraints for cart edits. It reads a matching menu, edits with the expected cart version and previews the result. Prices, availability and totals come from commerce. No generated prose or model call can authorize checkout.
+
+The planner caps each response at 128 tokens with an eight-second deadline. One process permits six attempts in a rolling minute and 100 in 24 hours. A 429 pauses calls for 60 seconds. There are no automatic retries. A ten-minute cache keyed by model and normalized query digest stores only read plans. Every request rechecks the current catalogue and user permissions. Restarts reset these limits. The provider's quota and billing settings remain authoritative.
+
+Missing keys, provider errors and invalid calls fall back to local parsing. Ollama can optionally resolve unknown phrases when Gemini is unconfigured. Suggestion IDs are scoped to the account. “My usual” rechecks a recent non-cancelled single-line order from the current city. Tracking, cancellation, selections, edits and explicit consent bypass Gemini.
 
 ## Operation and limits
 
@@ -67,6 +73,7 @@ SQLite WAL and short transactions support this dataset. The per-account chat loc
 | `genie/models.py` | Strict schemas and supported profile labels |
 | `genie/store.py`, `genie/schema.sql` | Seed, transactions, identity and persistence |
 | `genie/commerce.py` | Search, carts, confirmation gate and lifecycle |
+| `genie/planner.py` | Gemini function schemas, validation, timeouts, cache and limits |
 | `genie/language.py`, `genie/agent.py` | Parsing, bounded model hints, dialogue and tool calls |
 | `web/` | Dependency-free browser UI with local icons and font |
 | `scripts/`, `tests/` | End-to-end evals, MCP smoke checks, contract and regression tests |

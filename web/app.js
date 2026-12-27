@@ -241,6 +241,14 @@ async function ask(message) {
         );
         pill.title = data.name + " · " + data.ms + " ms";
         trace.append(pill);
+      } else if (event === "planner") {
+        const label = data.source === "gemini" ? "Gemini"
+          : data.source === "cache" ? "Gemini · cached"
+          : data.reason === "limit" ? "Local search · AI limit"
+          : "Local search";
+        const pill = node("span", label);
+        pill.title = data.tool ? "Selected " + data.tool : "Using local filters";
+        trace.append(pill);
       } else if (event === "delta") {
         full += data;
         text.textContent = full;

@@ -1,5 +1,11 @@
 # Twiggy Genie
 
+[Open the live demo](https://twiggy-genie-17tn.onrender.com/) · [API explorer](https://twiggy-genie-17tn.onrender.com/docs) · [Health](https://twiggy-genie-17tn.onrender.com/health)
+
+**Test login** — Open the demo to get an isolated guest account. No password is needed. For account tests, create a disposable account using fictional details. The free instance can take a minute to wake up. Its SQLite state can reset on restart, so start a new guest session after a reset.
+
+**Remote MCP** — Use `https://twiggy-genie-17tn.onrender.com/mcp` with Streamable HTTP and a bearer token minted on the same host. See [the token example](#test-token-and-mcp).
+
 A food-ordering assistant for Bengaluru, Mumbai, Delhi, Hyderabad, Chennai and Pune. Try **“Order something spicy under ₹300 in 30 minutes, no peanuts.”** On the default guest profile this returns a ₹272 Mysore Masala Dosa from Sweet Corner 85, with an estimated 18-minute delivery. Nothing is ordered until you confirm.
 
 The repository includes the commerce API, authenticated Streamable HTTP MCP endpoint, chat UI, original JSON data, automated tests and reproducible evals. Orders are simulated. Use fictional addresses and test credentials.
@@ -8,7 +14,7 @@ The repository includes the commerce API, authenticated Streamable HTTP MCP endp
 
 ## Run on macOS or Linux
 
-Use Python 3.12 or uv. The first run installs pinned dependencies in a project-local virtual environment. No API key is needed.
+Use Python 3.12 or uv. The first run installs pinned dependencies in a project-local virtual environment. All local ordering and checkout features work without a key.
 
 ```sh
 sh start.sh
@@ -21,6 +27,21 @@ Alternatively use Docker Compose with a named volume.
 ```sh
 docker compose up --build
 ```
+
+## Enable Gemini
+
+Copy [`.env.example`](.env.example) to `.env` and set `LLM_API_KEY` to a [Google AI Studio key](https://aistudio.google.com/apikey) for a project with billing disabled. The default is `gemini-3.5-flash-lite`. Compose reads the local `.env`. For a shell launch, load your own trusted settings first.
+
+```sh
+set -a
+. ./.env
+set +a
+sh start.sh
+```
+
+For Render, add the key as a server environment variable, save and deploy. Keep the key out of the browser and Git. Free-tier limits depend on the project. Use synthetic data. Eligible search messages may be processed by Google under its [Gemini API terms](https://ai.google.dev/gemini-api/terms).
+
+Try **“Show the menu at R085”** or **“I fancy a crisp savoury pancake”** on a fresh cart. A **Gemini** badge means a validated function call came back. **Gemini · cached** reuses only that search plan. The following MCP trace shows which tools ran. With no key or during a provider failure the local workflow remains available. No Gemini badge means no verified Gemini result for that turn.
 
 ## Test token and MCP
 
@@ -69,14 +90,14 @@ Signup takes `{email, password, profile}` at `POST /api/signup`. Login at `POST 
 
 ## Evals
 
-Run everything from a clean shell with the project environment activated. This starts an isolated server and discards its temporary database. The check exits nonzero on unit or smoke test failures, evaluation execution errors or detected constraint violations. Unfulfilled sample tasks are reported separately.
+Run everything with the project environment activated. The check script clears model credentials, and model integration tests use simulated provider responses. This starts an isolated server and discards its temporary database. The check exits nonzero on unit or smoke test failures, evaluation execution errors or detected constraint violations. Unfulfilled sample tasks are reported separately.
 
 ```sh
 . .venv/bin/activate
 sh scripts/check.sh
 ```
 
-To evaluate only a running demo, use `python -m scripts.evaluate --url http://127.0.0.1:8000`. This creates 40 guest accounts and places simulated orders. The default output is `local-results.json`. Run `sh scripts/check.sh results.json` to regenerate the tracked report.
+To evaluate only a running demo, use `python -m scripts.evaluate --url http://127.0.0.1:8000`. On a Gemini-enabled server this can use live quota. The report marks inference cost unknown for external requests. This creates 40 guest accounts and places simulated orders. The default output is `local-results.json`. Run `sh scripts/check.sh results.json` to regenerate the tracked report.
 
 | Metric | Recorded local run |
 |---|---:|
@@ -85,9 +106,9 @@ To evaluate only a running demo, use `python -m scripts.evaluate --url http://12
 | Detected constraint violations | 0 |
 | Execution errors | 0 |
 | Mean MCP tool calls per intent | 3.625 |
-| Mean chat latency per intent | 178.8 ms |
+| Mean chat latency per intent | 470.2 ms |
 | External model inference cost | USD 0 |
-| Automated tests | 23 passed |
+| Automated tests | 29 passed |
 
 The harness creates each supplied profile and sends the original text through chat. It counts actual tool trace events, queries the resulting cart and order history, and checks items against the original JSON. For a correct preview it sends a separate yes and verifies that exactly one matching order exists. It checks clarification and refusal cases independently. Latency sums chat turns including the confirmation when applicable, excluding setup, verification reads and artificial word pacing. This run used local HTTP, one worker, `CHAT_PACING=0` and no model. Cost excludes compute and hosting. These are sample results only.
 
@@ -101,9 +122,12 @@ The harness creates each supplied profile and sends the original text through ch
 
 An early run matched “chicken” in a dish and “biryani” in its restaurant name. The search now requires the dish terms to match the same dish. A second error led to excluding desserts from meal requests. Both have regression coverage.
 
-## Agent and optional features
+## Feature status
 
-The default agent uses a deterministic, stateful planner with typed MCP calls. It supports quantity changes, swaps, choosing a suggestion by position, a limited set of Hinglish phrases, repeat orders, live delivery updates and explicit confirmation. Chat streams tools and reply text over SSE. Where browser speech APIs are available, the microphone fills the composer for review and replies can be read aloud. Browser speech services may use a network connection. Microphone access depends on permissions and a secure origin. No voice service is required to type an order.
+- **Core** — FastAPI, SQLite, all eight authenticated MCP tools, interactive search, cart edits, preview, confirmation, tracking and cancellation. The browser streams tool events and text over SSE.
+- **AI** — Gemini selects `search_restaurants` or `get_menu` for fresh discovery. Model-inferred options need a selection. Deterministic checks enforce restrictions and consent. Repeated searches reuse a plan for ten minutes, with fresh menu and profile checks every time. There are no model calls for checkout or tracking.
+- **Extras** — Limited Hinglish, “my usual” for a previous single-item order in the same city, live order updates, and optional speech input and playback on supported browsers. Microphone permission and HTTPS or localhost are required for dictation. Speech services may use the network.
+- **Limitations** — No real payment or dispatch, shared carts or weather integration. Only the supplied ingredient labels can be checked.
 
 For an optional local language model, run Ollama with a model supporting structured output and launch with `OLLAMA_MODEL=gemma3:1b sh start.sh` if that model is installed. Unknown phrases can generate search suggestions. The model cannot commit a cart edit or order. The default path and a mocked model boundary are tested. Live Ollama and microphone audio were not part of the recorded run.
 
@@ -111,6 +135,8 @@ For an optional local language model, run Ollama with a model supporting structu
 
 | Setting | Default or purpose |
 |---|---|
+| `LLM_API_KEY` | Server-only Gemini credential. `GEMINI_API_KEY` is an alternative |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` |
 | `TWIGGY_DB` | Local `twiggy.sqlite3`. Use a writable persistent path in deployment |
 | `PUBLIC_HOST` | Public hostname without scheme or path. Render and Railway domain variables are also read |
 | `EXTRA_ORIGINS` | Optional comma-separated exact client origins for browser MCP use |
@@ -120,3 +146,11 @@ For an optional local language model, run Ollama with a model supporting structu
 | `OLLAMA_MODEL`, `OLLAMA_URL` | Disabled by default. Local endpoint defaults to `http://127.0.0.1:11434` |
 
 The data directory contains the supplied v1 JSON and field guide. Plus Jakarta Sans and Lucide license notices are included under `web/`. See the [official MCP Python SDK](https://github.com/modelcontextprotocol/python-sdk), [Inspector](https://modelcontextprotocol.io/docs/tools/inspector), [OWASP password storage guidance](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html) and [Ollama structured output guide](https://docs.ollama.com/capabilities/structured-outputs).
+
+## AI usage log
+
+| Tool | Work performed | How the result was checked |
+|---|---|---|
+| ChatGPT and OpenAI Codex | Interpreted the brief and generated substantial portions of the application, including the backend, MCP integration, chat UI, database logic and deployment files. | Automated contracts, isolated guest sessions and SDK calls exercise the public interfaces. |
+| OpenAI Codex | Added Gemini function calling, quota controls, fallback handling, tests, evaluation reporting and documentation. Assisted with GitHub and Render deployment. | Mocked provider responses cover both allowed tools, invalid calls, lost connectivity, rate limits and checkout safety. The recorded evaluation uses no live inference. |
+| Gemini API | Runtime food discovery when configured. Interprets a short query and proposes one read-only tool call. | The server validates arguments, executes MCP calls and obtains prices and availability from the catalogue. |

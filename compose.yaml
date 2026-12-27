@@ -6,6 +6,9 @@ services:
     volumes:
       - orders:/state
     environment:
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
       PUBLIC_HOST: ${PUBLIC_HOST:-}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-}
       OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}

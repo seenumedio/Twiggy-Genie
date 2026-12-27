@@ -11,7 +11,7 @@ from fastapi import Request
 from fastapi.responses import StreamingResponse
 from pydantic import Field
 
-from . import commerce, language, protocol, store
+from . import commerce, language, planner, protocol, store
 from . import models as m
 
 
@@ -73,6 +73,7 @@ class Turn:
         self.user, self.session, self.queue = user, session, queue
         self.state, self.profile = load(user)
         self.calls = 0
+        self.planning = None
 
     async def tool(self, name, **args):
         start = time.perf_counter()
@@ -122,6 +123,11 @@ class Turn:
         return self.show_preview(
             await self.tool("preview_order", **self.state.get("constraints", {}))
         )
+
+    def suggestions(self, picks, version):
+        self.state["picks"] = [d["id"] for d in picks]
+        save(self.user, self.state, version)
+        return "suggest", "Which one should I add?", {"suggestions": picks}
 
     async def run(self, text):
         t = text.lower().strip(" .!?")
@@ -301,16 +307,41 @@ class Turn:
             q.pop("min_spice", None)
             if "for" not in text.lower() and "with" not in text.lower():
                 q.pop("dish_query", None)
+        browse = bool(
+            re.search(
+                r"\b(show|suggest|list|options|recommendations|browse|menu|find|recommend)\b", t
+            )
+            and not re.search(r"\b(order|add|get me|swap|replace)\b", t)
+        )
         proposed = False
-        if (
-            not q
+        plan = None
+        fresh = (
+            not items
             and not old
+            and not selection
+            and not re.search(r"\bd\d{4}\b", t)
             and not re.fullmatch(r"(?:something|anything)(?: nice| good| tasty)?|hello|hi", t)
-        ):
+        )
+        if fresh and planner.api_key():
+            plan, self.planning = await planner.choose(text)
+            await self.queue.put(("planner", self.planning))
+            if plan and plan.name == "search_restaurants":
+                extra = plan.args.copy()
+                if "max_price" in extra:
+                    extra["max_total"] = extra.pop("max_price")
+                # Parsed constraints always win. A model-only interpretation can
+                # suggest options but cannot trigger a cart edit.
+                explicit = q.keys() - {"max_total", "max_eta_minutes", "exclude_allergens", "diet"}
+                if not explicit or browse:
+                    proposed = bool(extra)
+                    if "min_spice" in q or "max_spice" in q:
+                        extra.pop("min_spice", None)
+                        extra.pop("max_spice", None)
+                    q = {**extra, **q}
+        elif fresh and not q:
             hint = await language.llm_hint(text)
             if hint:
                 proposed = True
-            if hint:
                 q = {
                     ("dish_query" if k == "query" else k): v
                     for k, v in hint.model_dump().items()
@@ -350,7 +381,24 @@ class Turn:
         if remaining < count:
             return "refuse", f"There isn’t room for {count} servings within ₹{cap}.", {}
         q["max_price"] = remaining // count
-        found = await self.tool("search_restaurants", **q)
+        if (plan and plan.name == "get_menu") or (not plan and browse and "restaurant_id" in q):
+            rid = plan.args["restaurant_id"] if plan else q["restaurant_id"]
+            menu = await self.tool(
+                "get_menu",
+                restaurant_id=rid,
+                **{k: v for k, v in q.items() if k in m.Filters.model_fields},
+            )
+            if not menu["restaurant"]["is_open"]:
+                return "unavailable", "This restaurant is closed. Try another one?", {}
+            if not menu["dishes"]:
+                return (
+                    "unavailable",
+                    "No menu items match your filters. Try another restaurant?",
+                    {},
+                )
+            return self.suggestions(menu["dishes"][:3], version)
+        search_tool = plan.name if plan else "search_restaurants"
+        found = await self.tool(search_tool, **q)
         options = found["restaurants"]
         if not options:
             if count > 1:
@@ -413,16 +461,8 @@ class Turn:
                 f"No match{reason} within ₹{cap} and your filters. Would you like to try another dish?",
                 {},
             )
-        if proposed or (
-            re.search(
-                r"\b(show|suggest|list|options|recommendations|browse|menu|find|recommend)\b", t
-            )
-            and not re.search(r"\b(order|add|get me|swap|replace)\b", t)
-        ):
-            picks = [r["top_dish"] for r in options[:3]]
-            self.state["picks"] = [d["id"] for d in picks]
-            save(self.user, self.state, version)
-            return "suggest", "Which one should I add?", {"suggestions": picks}
+        if proposed or browse:
+            return self.suggestions([r["top_dish"] for r in options[:3]], version)
         best = options[0]
         menu = await self.tool(
             "get_menu",
@@ -457,6 +497,8 @@ async def produce(req, user, message, queue):
                     kind, text, extra = await turn.run(message)
                 except ToolError as err:
                     kind, text, extra = "blocked", str(err), {}
+                if turn.planning:
+                    extra["planner"] = turn.planning
                 for chunk in re.findall(r"\S+\s*", text):
                     await queue.put(("delta", chunk))
                     if os.getenv("CHAT_PACING", "1") == "1":

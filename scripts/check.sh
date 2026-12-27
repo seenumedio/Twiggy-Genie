@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 PORT=${CHECK_PORT:-8123}
 URL=http://127.0.0.1:$PORT
 tmp=$(mktemp -d)
-export TWIGGY_DB="$tmp/demo.sqlite3" OLLAMA_MODEL="" CHAT_PACING=0
+export TWIGGY_DB="$tmp/demo.sqlite3" OLLAMA_MODEL="" LLM_API_KEY="" GEMINI_API_KEY="" CHAT_PACING=0
 pid=
 cleanup() {
   if [ -n "$pid" ]; then kill "$pid" 2>/dev/null || true; wait "$pid" 2>/dev/null || true; fi

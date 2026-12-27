@@ -11,36 +11,22 @@ sh scripts/check.sh
 
 Expect the health endpoint to report 120 restaurants and 3,000 dishes. See the README for the recorded local results and the five unfulfilled intents.
 
-## 2. Publish a new public repository
+## 2. Public links
 
-The brief requires creation after unlock. Use a fresh repository. Confirm the contest's data sharing terms and make sure no private credentials, personal addresses or database files are staged. The archive includes the challenge JSON and excludes runtime state. From its extracted folder with Git and the [GitHub CLI](https://cli.github.com/manual/gh_repo_create) installed, use the following commands.
+- [GitHub source](https://github.com/seenumedio/Twiggy-Genie)
+- [Working solution](https://twiggy-genie-17tn.onrender.com/)
+- [MCP endpoint](https://twiggy-genie-17tn.onrender.com/mcp) for authenticated Streamable HTTP clients
 
-```sh
-gh auth login
-git init -b main
-git add .
-git diff --cached --stat
-git commit -m "Build Twiggy commerce, authenticated MCP tools and Genie"
-gh repo create twiggy-genie --public --source=. --remote=origin --push
-gh repo view --json url -q .url
-```
+## 3. Verify the deployment
 
-If the name is taken, change only the repository name. Check the returned URL in a signed-out window. The workflow file under `.github/workflows` runs checks and builds the Docker image on GitHub.
-
-## 3. Deploy and verify
-
-1. In [Render](https://dashboard.render.com/), create a new Blueprint from the public repository and review the included `render.yaml`. The configuration requests a single free Docker web service. Check the selected plan before creating it.
-2. Wait for a healthy deployment. Render's external hostname is read automatically. On another host, set `PUBLIC_HOST` to the hostname without the scheme. Route HTTPS traffic to the container's `PORT`. Use a single worker and a writable volume at `/state` for persistence.
-3. Replace the example origin below with the actual HTTPS URL, with no trailing slash. Run these commands from the extracted folder with the environment activated. They use fresh fictional guest profiles.
+Use a guest session in a private browser window. Try “Show menu for R085” and inspect the planner and tool badges. On the free Render service, changes to `main` trigger a Docker deployment. Configure `LLM_API_KEY` under Environment for hosted Gemini. After deployment, verify the catalogue and the eight MCP tools using fresh fictional profiles.
 
 ```sh
-BASE=https://your-deployment.example
+BASE=https://twiggy-genie-17tn.onrender.com
 curl -fsS "$BASE/health"
 python -m scripts.smoke "$BASE"
 sh scripts/inspector.sh "$BASE"
 ```
-
-4. Try the deployed app in a private browser window. Verify a preview, a yes and a tracking update. Submit the public repository URL, web origin and the exact endpoint ending in `/mcp` wherever the portal requests them. Use the README token instructions to generate a fresh token on that same host. Keep bearer tokens out of the public repository.
 
 **Hosting limitation.** The [free Render filesystem](https://render.com/docs/free) is ephemeral. A restart, redeploy or idle spin-down can erase SQLite data and invalidate tokens. Generate a fresh token after a restart. Use persistent storage for durable accounts and orders. The [Blueprint documentation](https://render.com/docs/blueprint-spec) covers alternate plans and disk settings. A cloud deployment and the contest portal require access to the corresponding accounts.
 
@@ -59,7 +45,7 @@ A model can misunderstand the user, and an external client can skip the chat ent
 
 ### When does Genie ask a question?
 
-“Make it two” with no cart has no target, so Genie asks which dish. With one active item it can set the quantity, validate the total and present a fresh preview. A request for options returns choices. A purchase always waits for explicit confirmation. The default planner is deterministic. Optional Ollama parsing only suggests searches.
+“Make it two” with no cart has no target, so Genie asks which dish. With one active item it can set the quantity, validate the total and present a fresh preview. A request for options returns choices. A purchase always waits for explicit confirmation. With Gemini enabled, a validated read call can retrieve a menu or propose dishes. The commerce service retains authority over prices, profile checks and consent.
 
 ### What did the eval reveal?
 

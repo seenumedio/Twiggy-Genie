@@ -6,10 +6,11 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
+import httpx
 from fastapi.testclient import TestClient
 
 from genie import commerce as c
-from genie import store
+from genie import planner, store
 from genie.app import app
 from scripts.evaluate import turn
 
@@ -22,7 +23,10 @@ class Contract(unittest.TestCase):
         cls.temp = TemporaryDirectory()
         cls.db = patch.object(store, "DB", Path(cls.temp.name) / "test.db")
         cls.db.start()
-        cls.env = patch.dict(os.environ, {"CHAT_PACING": "0", "OLLAMA_MODEL": ""})
+        cls.env = patch.dict(
+            os.environ,
+            {"CHAT_PACING": "0", "OLLAMA_MODEL": "", "LLM_API_KEY": "", "GEMINI_API_KEY": ""},
+        )
         cls.env.start()
         cls.client = TestClient(app, base_url="http://localhost")
         cls.client.__enter__()
@@ -328,6 +332,138 @@ class Contract(unittest.TestCase):
         self.chat("review cart", "blocked")
         self.chat("yes", "clarify")
         self.assertFalse(self.client.get("/api/orders").json())
+
+    def with_gemini(self):
+        self.enterContext(patch.dict(os.environ, {"LLM_API_KEY": "test-only"}))
+        self.enterContext(patch.object(planner, "budget", planner.Budget()))
+
+    def test_gemini_search_through_mcp_and_anonymous_cache(self):
+        self.with_gemini()
+        prompt = "I fancy a crisp savoury pancake"
+        requests = []
+
+        def handle(req):
+            requests.append(req)
+            call = {
+                "type": "function_call",
+                "name": "search_restaurants",
+                "arguments": {"dish_query": "dosa", "sort_by": "price"},
+            }
+            return httpx.Response(200, json={"steps": [call], "usage": {"total_input_tokens": 99}})
+
+        original = httpx.AsyncClient
+
+        def mock_client(*args, **kwargs):
+            if "transport" not in kwargs:
+                kwargs["transport"] = httpx.MockTransport(handle)
+            return original(*args, **kwargs)
+
+        with patch("httpx.AsyncClient", mock_client):
+            answer, calls = turn(self.client, prompt, "/api/chat")
+            self.assertEqual(calls, ["view_cart", "search_restaurants"])
+            self.assertTrue(all("Dosa" in d["name"] for d in answer["suggestions"]))
+            self.assertEqual(answer["planner"]["source"], "gemini")
+            self.assertEqual(answer["planner"]["total_input_tokens"], 99)
+            self.assertFalse(self.tool("view_cart")["items"])
+            self.chat("yes", "clarify")
+            self.chat("the first one", "preview")
+            self.assertFalse(self.client.get("/api/orders").json())
+            self.chat("yes", "ordered")
+            self.chat("track my order", "tracked")
+            self.login(budget=1)
+            other = self.chat(prompt, "unavailable")
+            self.assertEqual(other["planner"]["source"], "cache")
+            self.assertFalse(self.tool("view_cart")["items"])
+
+        self.assertEqual(len(requests), 1)
+        req = requests[0]
+        body = json.loads(req.content)
+        self.assertEqual(str(req.url), planner.URL)
+        self.assertEqual(req.headers["x-goog-api-key"], "test-only")
+        self.assertNotIn("authorization", req.headers)
+        self.assertEqual(body["input"], prompt)
+        self.assertFalse(body["store"])
+        self.assertNotIn("Bengaluru", req.content.decode())
+        self.assertEqual({x["name"] for x in body["tools"]}, {"search_restaurants", "get_menu"})
+        self.assertNotIn("test-only", json.dumps(answer))
+
+    def test_gemini_selects_menu_with_explicit_id(self):
+        self.with_gemini()
+        call = {"type": "function_call", "name": "get_menu", "arguments": {"restaurant_id": "R085"}}
+        with patch.object(planner, "request", return_value={"steps": [call]}):
+            answer, calls = turn(self.client, "show menu for R085 under 300", "/api/chat")
+            self.assertEqual(calls, ["view_cart", "get_menu"])
+            self.assertEqual(answer["planner"]["tool"], "get_menu")
+            self.assertTrue(answer["suggestions"])
+            self.assertTrue(all(d["price"] < 300 for d in answer["suggestions"]))
+            invalid = self.chat("a crisp pancake", "clarify")
+            self.assertEqual(invalid["planner"]["reason"], "invalid")
+            self.assertFalse(self.tool("view_cart")["items"])
+
+    def test_model_cannot_bypass_cart_constraints_or_consent(self):
+        self.with_gemini()
+        call = {
+            "type": "function_call",
+            "name": "search_restaurants",
+            "arguments": {"max_price": 9999, "min_spice": 0, "dish_query": "chicken"},
+        }
+        with patch.object(planner, "request", return_value={"steps": [call]}) as model:
+            p = self.chat("Order something spicy under ₹300 in 30 minutes, no peanuts", "preview")
+            self.assertEqual(p["cart"]["total"], 272)
+            self.assertEqual(p["cart"]["items"][0]["id"], "D2114")
+            self.assertFalse(self.client.get("/api/orders").json())
+            self.chat("no", "stop")
+            self.chat("yes", "clarify")
+            model.assert_awaited_once()
+
+    def test_gemini_bad_tools_are_rejected(self):
+        self.with_gemini()
+        for i, (name, args) in enumerate(
+            [
+                ("place_order", {"confirmation_id": "made-up"}),
+                ("add_to_cart", {"dish_id": "D0001"}),
+                ("search_restaurants", {"city": "Mumbai"}),
+                ("search_restaurants", {"max_spice": 12}),
+                ("search_restaurants", {"max_price": True}),
+            ]
+        ):
+            call = {"type": "function_call", "name": name, "arguments": args}
+            with patch.object(planner, "request", return_value={"steps": [call]}):
+                ans = self.chat("something delightful " + str(i), "clarify")
+                self.assertEqual(ans["planner"]["reason"], "invalid")
+        self.assertFalse(self.tool("view_cart")["items"])
+        self.assertFalse(self.client.get("/api/orders").json())
+
+    def test_gemini_timeout_and_quota_fallback(self):
+        self.with_gemini()
+        req = httpx.Request("POST", planner.URL)
+        error = httpx.HTTPStatusError(
+            "secret-provider-text", request=req, response=httpx.Response(429, request=req)
+        )
+        with patch.object(planner, "request", side_effect=error) as model:
+            ans = self.chat("show a dosa", "suggest")
+            self.assertEqual(ans["planner"]["status"], 429)
+            self.assertNotIn("secret-provider-text", json.dumps(ans))
+            self.assertFalse(self.chat("suggest a dosa", "suggest")["planner"]["requested"])
+            model.assert_awaited_once()
+        planner.budget.retry_after = 0
+        with patch.object(planner, "request", side_effect=httpx.ReadTimeout("timeout")):
+            ans = self.chat("order dosa", "preview")
+            self.assertEqual(ans["planner"]["reason"], "network")
+
+    def test_skip_sensitive_text_and_bound_usage(self):
+        self.with_gemini()
+        with patch.object(planner, "request") as model:
+            self.chat("show dosa near my address", "suggest")
+            self.chat("hello", "clarify")
+            self.chat("order D0001", "preview")
+            model.assert_not_awaited()
+        b = planner.Budget()
+        self.assertTrue(all(b.reserve(0) for _ in range(6)))
+        self.assertFalse(b.reserve(59))
+        self.assertTrue(all(b.reserve(60 * i) for i in range(1, 95)))
+        self.assertFalse(b.reserve(6000))
+        self.assertTrue(b.reserve(86400))
 
     def test_optional_model_has_no_authority(self):
         from genie.language import Hint
